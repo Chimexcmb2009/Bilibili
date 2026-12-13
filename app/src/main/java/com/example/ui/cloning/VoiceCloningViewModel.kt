@@ -50,7 +50,8 @@ class VoiceCloningViewModel(
     private val libraryRepository: VoiceLibraryRepository,
     private val audioPlayer: ChimexAudioPlayer,
     private val currentUserId: String,
-    initialLanguageCode: String
+    initialLanguageCode: String,
+    private val onVoiceCloneCompleted: ((voiceName: String, voiceId: String) -> Unit)? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -314,6 +315,7 @@ class VoiceCloningViewModel(
                 )
 
                 libraryRepository.saveCustomVoice(voiceDocId, record).getOrThrow()
+                onVoiceCloneCompleted?.invoke(cleanName, voiceDocId)
 
                 _uiState.update {
                     it.copy(
@@ -326,11 +328,22 @@ class VoiceCloningViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val firestoreErr = com.example.core.unwrapFirestoreError(e)
+                val clearMessage = if (firestoreErr != null) {
+                    firestoreErr.localizedMessage
+                        ?: "Cloud Firestore rejected saving your custom voice. Check authentication & rules."
+                } else {
+                    com.example.core.FirebaseAiDiagnostics
+                        .formatAiError(e, "Voice Cloning")
+                        .localizedMessage
+                        ?: e.localizedMessage
+                        ?: "Voice cloning analysis failed."
+                }
                 _uiState.update {
                     it.copy(
                         isAnalyzingAndSaving = false,
                         analysisStatus = null,
-                        errorMessage = e.localizedMessage ?: "Voice cloning analysis failed."
+                        errorMessage = clearMessage
                     )
                 }
             }

@@ -398,6 +398,27 @@ fun VoiceCloningScreen(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
 
+                    if (uiState.errorMessage != null) {
+                        GlassStatusBanner(
+                            title = "Voice Cloning Error",
+                            message = uiState.errorMessage,
+                            icon = Icons.Rounded.ErrorOutline,
+                            accentColor = MaterialTheme.colorScheme.error,
+                            actionLabel = "Dismiss",
+                            onActionClick = onDismissMessages,
+                            modifier = Modifier.testTag("cloning_inline_error_banner")
+                        )
+                    }
+
+                    if (uiState.statusMessage != null && uiState.errorMessage == null) {
+                        GlassStatusBanner(
+                            title = "Cloning Status",
+                            message = uiState.statusMessage,
+                            icon = Icons.Rounded.CheckCircle,
+                            accentColor = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+
                     GlassPrimaryButton(
                         text = stringResource(R.string.cloning_cta),
                         onClick = onAnalyzeAndCreate,

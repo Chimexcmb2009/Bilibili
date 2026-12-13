@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -41,7 +42,7 @@ class VoiceSampleRecorder {
     private var audioRecord: AudioRecord? = null
     private val pcmStream = ByteArrayOutputStream()
     private val streamLock = Any()
-    private var activeSampleRate = PcmWavCodec.DEFAULT_GEMINI_SAMPLE_RATE
+    private var activeSampleRate = 16_000
     private var startedAtMs = 0L
 
     private val _meter = MutableStateFlow(RecordingLiveMeter())
@@ -52,7 +53,8 @@ class VoiceSampleRecorder {
         if (_meter.value.isRecording) return Result.success(Unit)
 
         return try {
-            val candidateRates = listOf(24_000, 16_000)
+            // 16 kHz mono 16-bit is CDD-guaranteed across all Android OEM HALs (XOS, One UI, MagicOS, HyperOS)
+            val candidateRates = listOf(16_000, 44_100, 24_000)
             var chosenRate = 16_000
             var minBuffer = AudioRecord.ERROR_BAD_VALUE
 
@@ -145,9 +147,15 @@ class VoiceSampleRecorder {
     }
 
     suspend fun stopAndBuildSample(context: Context): Result<CapturedVoiceSample> {
-        captureJob?.cancel()
+        // Flip state first and stop AudioRecord so blocking read() exits cleanly before we drain pcmStream
+        _meter.value = _meter.value.copy(isRecording = false)
+        val runningJob = captureJob
         captureJob = null
         releaseRecorderInternal()
+        withTimeoutOrNull(500L) {
+            runningJob?.join()
+        }
+        runningJob?.cancel()
 
         val capturedBytes = synchronized(streamLock) {
             val copy = pcmStream.toByteArray()
@@ -159,6 +167,9 @@ class VoiceSampleRecorder {
 
         return withContext(Dispatchers.IO) {
             runCatching {
+                require(capturedBytes.size >= 64) {
+                    "Microphone captured no audio frames. Check microphone hardware/permissions and try again."
+                }
                 val quality = VoiceQualityValidator.analyzePcm16Mono(
                     pcmBytes = capturedBytes,
                     sampleRateHz = sampleRate,

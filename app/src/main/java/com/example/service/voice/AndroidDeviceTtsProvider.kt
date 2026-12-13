@@ -71,7 +71,11 @@ class AndroidDeviceTtsProvider(
     override suspend fun getAvailableVoices(): Result<List<VoiceCatalogItem>> = runCatching {
         ttsMutex.withLock {
             val tts = getReadyEngine()
-            val systemVoices = tts.voices.orEmpty()
+            val rawVoices = tts.voices.orEmpty().toMutableList()
+            if (rawVoices.isEmpty()) {
+                tts.defaultVoice?.let { rawVoices.add(it) }
+            }
+            val systemVoices = rawVoices
                 .filter { it.locale != null && it.name.isNotBlank() }
                 .sortedWith(
                     compareBy<AndroidTtsVoice>(
@@ -86,7 +90,7 @@ class AndroidDeviceTtsProvider(
 
             cachedVoicesById = systemVoices.associateBy { it.name }
 
-            systemVoices.map { voice ->
+            val mappedVoices = systemVoices.map { voice ->
                 val locale = voice.locale
                 val langTag = locale.toLanguageTag()
                 val qualityText = when {
@@ -111,6 +115,31 @@ class AndroidDeviceTtsProvider(
                     supportsRateAndPitch = true
                 )
             }
+            if (mappedVoices.isNotEmpty()) {
+                mappedVoices
+            } else {
+                val activeLocale = Locale.getDefault()
+                val langAvail = tts.isLanguageAvailable(activeLocale)
+                if (langAvail >= TextToSpeech.LANG_AVAILABLE) {
+                    listOf(
+                        VoiceCatalogItem(
+                            id = "android_system_default",
+                            providerId = VoiceProviderId.ANDROID_TTS,
+                            voiceId = SYSTEM_DEFAULT_VOICE_ID,
+                            name = "System Default (${activeLocale.displayLanguage})",
+                            toneLabel = "Standard • Device",
+                            gender = "Device",
+                            defaultLanguageCode = activeLocale.toLanguageTag(),
+                            accentLabel = activeLocale.displayName.ifBlank { activeLocale.toLanguageTag() },
+                            description = "Active system TextToSpeech engine voice (${activeLocale.displayName})",
+                            supportsStyleDirection = false,
+                            supportsRateAndPitch = true
+                        )
+                    )
+                } else {
+                    emptyList()
+                }
+            }
         }
     }.recoverCatching { throwable ->
         if (throwable is CancellationException) throw throwable
@@ -130,8 +159,12 @@ class AndroidDeviceTtsProvider(
                 val chunks = TextChunker.splitForSynthesis(request.text, maxCharsPerChunk = 500)
                 require(chunks.isNotEmpty()) { "Enter text to synthesize." }
 
-                val targetVoice = cachedVoicesById[request.voice.voiceId]
-                    ?: tts.voices.orEmpty().firstOrNull { it.name == request.voice.voiceId }
+                val targetVoice = if (request.voice.voiceId == SYSTEM_DEFAULT_VOICE_ID) {
+                    null
+                } else {
+                    cachedVoicesById[request.voice.voiceId]
+                        ?: tts.voices.orEmpty().firstOrNull { it.name == request.voice.voiceId }
+                }
                 if (targetVoice != null) {
                     tts.voice = targetVoice
                 } else {
@@ -275,5 +308,9 @@ class AndroidDeviceTtsProvider(
             .replace("-network", "")
             .uppercase(Locale.ROOT)
         return "${locale.language.uppercase(Locale.ROOT)} • $compact".take(42)
+    }
+
+    companion object {
+        const val SYSTEM_DEFAULT_VOICE_ID = "__system_default__"
     }
 }

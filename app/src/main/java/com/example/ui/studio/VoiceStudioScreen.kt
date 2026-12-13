@@ -590,6 +590,29 @@ fun VoiceStudioScreen(
                 }
             }
 
+            if (editorState.errorMessage != null) {
+                GlassStatusBanner(
+                    title = "Synthesis Error",
+                    message = editorState.errorMessage,
+                    icon = Icons.Rounded.ErrorOutline,
+                    accentColor = MaterialTheme.colorScheme.error,
+                    actionLabel = "Dismiss",
+                    onActionClick = onDismissMessages,
+                    modifier = Modifier.testTag("studio_inline_error_banner")
+                )
+            }
+
+            if (editorState.statusMessage != null && editorState.errorMessage == null) {
+                GlassStatusBanner(
+                    title = "Studio Status",
+                    message = editorState.statusMessage,
+                    icon = Icons.Rounded.CheckCircle,
+                    accentColor = MaterialTheme.colorScheme.tertiary,
+                    actionLabel = "Open Library",
+                    onActionClick = onOpenLibrary
+                )
+            }
+
             // Action Buttons: Preview & Generate
             Row(
                 modifier = Modifier.fillMaxWidth(),

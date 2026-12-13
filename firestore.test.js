@@ -387,4 +387,164 @@ test("Phase 3 custom_voices enforces consentAttested, owner isolation, and safe 
   );
 });
 
+test("Phase 4 social posts, likes, follows, blocks, and reports enforce zero-trust rules", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Alice creates a public post; spoofing likesCount > 0 must fail
+  await assertFails(
+    aliceDb.collection("posts").doc("post_bad").set({
+      postId: "post_bad",
+      authorUid: ALICE_UID,
+      authorName: "Alice",
+      authorUsername: "alice_voice",
+      postType: "text",
+      text: "Spoofed likes",
+      visibility: "public",
+      likesCount: 99,
+      commentsCount: 0,
+      repostsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("posts").doc("post_1").set({
+      postId: "post_1",
+      authorUid: ALICE_UID,
+      authorName: "Alice",
+      authorUsername: "alice_voice",
+      postType: "audio",
+      text: "Listen to my new Chimex Voice intro!",
+      visibility: "public",
+      likesCount: 0,
+      commentsCount: 0,
+      repostsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob can like & comment, cannot delete Alice's post
+  await assertSucceeds(
+    bobDb.collection("posts").doc("post_1").collection("likes").doc(BOB_UID).set({ userId: BOB_UID })
+  );
+  await assertSucceeds(
+    bobDb.collection("posts").doc("post_1").update({ likesCount: 1, updatedAt: new Date(Date.now() - 500) })
+  );
+  await assertFails(bobDb.collection("posts").doc("post_1").delete());
+
+  // Follow & Block enforcement
+  await assertSucceeds(
+    bobDb.collection("follows").doc(`${BOB_UID}_${ALICE_UID}`).set({
+      followerUid: BOB_UID,
+      targetUid: ALICE_UID,
+      createdAt: now,
+    })
+  );
+  await assertFails(
+    bobDb.collection("blocks").doc(`${ALICE_UID}_${BOB_UID}`).set({
+      blockerUid: ALICE_UID,
+      blockedUid: BOB_UID,
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("reports").doc("rep_1").set({
+      reporterUid: BOB_UID,
+      targetType: "post",
+      targetId: "post_1",
+      reason: "Spam test",
+      status: "submitted",
+      createdAt: now,
+    })
+  );
+});
+
+test("Phase 4 messaging, group permissions, WebRTC calls, and private channels enforce membership", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext("charlie_uid_003").firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Admin-only group chat
+  await assertSucceeds(
+    aliceDb.collection("chats").doc("grp_1").set({
+      chatId: "grp_1",
+      isGroup: true,
+      name: "Voice Creators",
+      memberUids: [ALICE_UID, BOB_UID],
+      adminUids: [ALICE_UID],
+      onlyAdminsCanMessage: true,
+      onlyAdminsCanAddMembers: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Non-member Charlie denied; non-admin Bob denied posting in admin-only group; admin Alice allowed
+  await assertFails(charlieDb.collection("chats").doc("grp_1").get());
+  await assertFails(
+    bobDb.collection("chats").doc("grp_1").collection("messages").doc("m1").set({
+      senderUid: BOB_UID,
+      text: "Unauthorized broadcast",
+      messageType: "text",
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("chats").doc("grp_1").collection("messages").doc("m1").set({
+      senderUid: ALICE_UID,
+      text: "Admin welcome!",
+      messageType: "text",
+      createdAt: now,
+    })
+  );
+
+  // WebRTC Call signaling strictly limited to call participants
+  await assertSucceeds(
+    aliceDb.collection("calls").doc("call_1").set({
+      callId: "call_1",
+      callerUid: ALICE_UID,
+      calleeUid: BOB_UID,
+      participantUids: [ALICE_UID, BOB_UID],
+      callType: "video",
+      status: "ringing",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(charlieDb.collection("calls").doc("call_1").get());
+  await assertSucceeds(bobDb.collection("calls").doc("call_1").update({ status: "accepted" }));
+
+  // Private channel hides posts from non-members
+  await assertSucceeds(
+    aliceDb.collection("channels").doc("chan_priv").set({
+      channelId: "chan_priv",
+      name: "VIP Voice Studio",
+      isPrivate: true,
+      ownerUid: ALICE_UID,
+      adminUids: [ALICE_UID],
+      subscriberCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("channels").doc("chan_priv").collection("posts").doc("cp1").set({
+      title: "Secret Release",
+      body: "Audio drop",
+      postType: "audio",
+      authorUid: ALICE_UID,
+      createdAt: now,
+    })
+  );
+  await assertFails(
+    bobDb.collection("channels").doc("chan_priv").collection("posts").get()
+  );
+});
+
+
 

@@ -23,11 +23,15 @@ import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,13 +57,16 @@ fun HomeScreen(
     profile: UserPrivateProfile,
     libraryClipsCount: Int = 0,
     customVoicesCount: Int = 0,
+    unreadNotificationsCount: Int = 0,
     onOpenStudioTab: () -> Unit,
     onOpenVoiceCloning: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     onOpenEditProfile: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenSettings: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    socialFeedContent: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -90,7 +97,31 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                AvatarDisplay(avatarUrl = profile.avatarUrl, sizeDp = 48)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onOpenNotifications,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("home_notifications_button")
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadNotificationsCount > 0) {
+                                    Badge {
+                                        Text(unreadNotificationsCount.coerceAtMost(99).toString())
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = "Notifications"
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    AvatarDisplay(avatarUrl = profile.avatarUrl, sizeDp = 48)
+                }
             }
 
             GlassCard(
@@ -246,6 +277,10 @@ fun HomeScreen(
                         }
                     }
                 }
+
+            if (socialFeedContent != null) {
+                socialFeedContent()
+            }
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

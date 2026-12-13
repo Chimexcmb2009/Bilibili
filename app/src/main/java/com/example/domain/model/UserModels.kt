@@ -53,6 +53,13 @@ data class UserPrivacySettings(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+data class ExtendedCreatorPrivacy(
+    val allowVoiceSharing: Boolean = true,
+    val showOnlineStatus: Boolean = true,
+    val ageConfirmed13Plus: Boolean = false,
+    val ageConfirmed18Plus: Boolean = false
+)
+
 enum class PhaseState(val label: String) {
     COMPLETED("Active"),
     PLANNED("Scheduled")
@@ -66,10 +73,28 @@ data class RoadmapPhase(
 )
 
 val ChimexRoadmap: List<RoadmapPhase> = listOf(
-    RoadmapPhase(1, "Foundation & Identity", "Design system, Firebase Auth, Google Sign-In, Email OTP backend, Firestore profiles", PhaseState.COMPLETED),
-    RoadmapPhase(2, "AI Voice Studio", "Multi-provider TTS, language/accent controls, waveform player, MP3 export, library", PhaseState.COMPLETED),
-    RoadmapPhase(3, "Authorized Voice Cloning", "Mic capture, video audio extraction, consent verification, custom voice models", PhaseState.COMPLETED),
-    RoadmapPhase(4, "Social Voice Network", "Audio posts, creator feeds, followers, friends, likes, comments, moderation", PhaseState.PLANNED),
-    RoadmapPhase(5, "Messaging & WebRTC Calls", "Encrypted chats, voice notes, group rooms, channels, WebRTC audio/video calls", PhaseState.PLANNED),
-    RoadmapPhase(6, "Finalization & Scale", "FCM push notifications, age-safe AdMob layer, release hardening", PhaseState.PLANNED)
+    RoadmapPhase(
+        1,
+        "Foundation & Identity",
+        "Glass design system, Firebase Auth, Google Sign-In, Email OTP backend, Firestore profiles",
+        PhaseState.COMPLETED
+    ),
+    RoadmapPhase(
+        2,
+        "AI Voice Studio",
+        "Multi-provider TTS, 130+ language/accent controls, waveform player, MP3 export, library",
+        PhaseState.COMPLETED
+    ),
+    RoadmapPhase(
+        3,
+        "Authorized Voice Cloning",
+        "Mic capture, audio/video extraction, consent verification, custom voice models",
+        PhaseState.COMPLETED
+    ),
+    RoadmapPhase(
+        4,
+        "Complete Chimex Voice Platform",
+        "Social network, 1:1 & group messaging, WebRTC audio/video calls, channels, FCM notifications, safety & AdMob monetization",
+        PhaseState.COMPLETED
+    )
 )

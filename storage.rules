@@ -1,0 +1,69 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidMediaSize(maxMb) {
+      return request.resource.size > 0 && request.resource.size <= maxMb * 1024 * 1024;
+    }
+
+    // User profile avatars
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidMediaSize(8) &&
+                      request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Private voice cloning audio samples (strictly owner-isolated)
+    match /voice_samples/{userId}/{fileName} {
+      allow read, delete: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidMediaSize(20) &&
+                      request.resource.contentType.matches('audio/.*');
+    }
+
+    // Social post media (images & audio)
+    match /posts/{userId}/{postId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidMediaSize(25) &&
+                      (request.resource.contentType.matches('image/.*') ||
+                       request.resource.contentType.matches('audio/.*'));
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Chat attachments (1:1 and group audio, voice notes, images)
+    match /chats/{chatId}/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidMediaSize(25) &&
+                      (request.resource.contentType.matches('image/.*') ||
+                       request.resource.contentType.matches('audio/.*'));
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Channels media (avatars & audio/image broadcasts)
+    match /channels/{channelId}/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidMediaSize(25) &&
+                      (request.resource.contentType.matches('image/.*') ||
+                       request.resource.contentType.matches('audio/.*'));
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

@@ -48,8 +48,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.core.UiState
 import com.example.data.repository.authStateFlow
+import com.example.data.repository.findActivity
 import com.example.di.AppContainer
+import com.example.domain.model.ExtendedCreatorPrivacy
 import com.example.domain.model.PublicCreatorProfile
+import com.example.domain.model.SubscriptionPlan
 import com.example.domain.model.UserPrivacySettings
 import com.example.domain.model.UserPrivateProfile
 import com.example.ui.auth.AuthViewModel
@@ -59,6 +62,11 @@ import com.example.ui.auth.LoginScreen
 import com.example.ui.auth.OnboardingScreen
 import com.example.ui.auth.PasswordRecoveryScreen
 import com.example.ui.auth.RegistrationScreen
+import com.example.ui.calls.ActiveWebRtcCallScreen
+import com.example.ui.calls.CallsViewModel
+import com.example.ui.calls.IncomingCallOverlay
+import com.example.ui.channels.ChannelDetailScreen
+import com.example.ui.channels.ChannelsViewModel
 import com.example.ui.cloning.AudioVideoUploadScreen
 import com.example.ui.cloning.VoiceCloningScreen
 import com.example.ui.cloning.VoiceCloningViewModel
@@ -69,7 +77,13 @@ import com.example.ui.components.GlassStatusBanner
 import com.example.ui.components.NavDestinationItem
 import com.example.ui.library.PersonalLibraryScreen
 import com.example.ui.main.HomeScreen
-import com.example.ui.main.MessagesHubScreen
+import com.example.ui.messaging.ChatDetailScreen
+import com.example.ui.messaging.ConnectHubScreen
+import com.example.ui.messaging.MessagingViewModel
+import com.example.ui.monetization.MonetizationAndSubscriptionsScreen
+import com.example.ui.notifications.BlockedUsersScreen
+import com.example.ui.notifications.NotificationsAndSafetyViewModel
+import com.example.ui.notifications.NotificationsCenterScreen
 import com.example.ui.profile.AboutScreen
 import com.example.ui.profile.EditProfileScreen
 import com.example.ui.profile.PrivacySecurityScreen
@@ -77,6 +91,8 @@ import com.example.ui.profile.ProfileCompletionScreen
 import com.example.ui.profile.ProfileScreen
 import com.example.ui.profile.ProfileViewModel
 import com.example.ui.profile.SettingsScreen
+import com.example.ui.social.SocialFeedSection
+import com.example.ui.social.SocialViewModel
 import com.example.ui.studio.VoiceStudioScreen
 import com.example.ui.studio.VoiceStudioViewModel
 import com.example.ui.theme.ChimexVoiceTheme
@@ -107,6 +123,12 @@ object ChimexRoutes {
     const val SETTINGS = "settings"
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
+
+    const val CHAT_DETAIL = "chat_detail"
+    const val CHANNEL_DETAIL = "channel_detail"
+    const val NOTIFICATIONS = "notifications"
+    const val BLOCKED_USERS = "blocked_users"
+    const val MONETIZATION = "monetization"
 }
 
 @Composable
@@ -253,6 +275,7 @@ private fun AuthenticatedRoot(
 ) {
     val context = LocalContext.current
     val uid = firebaseUser.uid
+
     val profileViewModel: ProfileViewModel = viewModel(
         key = uid,
         factory = viewModelFactory {
@@ -261,6 +284,21 @@ private fun AuthenticatedRoot(
                     userProfileRepository = appContainer.userProfileRepository,
                     authRepository = appContainer.authRepository,
                     preferencesDataStore = appContainer.preferencesDataStore,
+                    currentUserId = uid
+                )
+            }
+        }
+    )
+
+    val safetyNotificationsViewModel: NotificationsAndSafetyViewModel = viewModel(
+        key = "safety_$uid",
+        factory = viewModelFactory {
+            initializer {
+                NotificationsAndSafetyViewModel(
+                    notificationHelper = appContainer.notificationHelper,
+                    safetyRepository = appContainer.moderationAndSafetyRepository,
+                    userProfileRepository = appContainer.userProfileRepository,
+                    monetizationManager = appContainer.monetizationManager,
                     currentUserId = uid
                 )
             }
@@ -277,7 +315,8 @@ private fun AuthenticatedRoot(
                     libraryRepository = appContainer.voiceLibraryRepository,
                     audioPlayer = appContainer.createAudioPlayer(),
                     currentUserId = uid,
-                    initialLanguageCode = preferredLanguage
+                    initialLanguageCode = preferredLanguage,
+                    onVoiceGenerationCompleted = safetyNotificationsViewModel::emitStudioGenerationNotification
                 )
             }
         }
@@ -294,7 +333,65 @@ private fun AuthenticatedRoot(
                     libraryRepository = appContainer.voiceLibraryRepository,
                     audioPlayer = appContainer.createAudioPlayer(),
                     currentUserId = uid,
-                    initialLanguageCode = preferredLanguage
+                    initialLanguageCode = preferredLanguage,
+                    onVoiceCloneCompleted = safetyNotificationsViewModel::emitVoiceCloneReadyNotification
+                )
+            }
+        }
+    )
+
+    val socialViewModel: SocialViewModel = viewModel(
+        key = "social_$uid",
+        factory = viewModelFactory {
+            initializer {
+                SocialViewModel(
+                    appContext = context.applicationContext,
+                    socialRepository = appContainer.socialRepository,
+                    safetyRepository = appContainer.moderationAndSafetyRepository,
+                    audioPlayer = appContainer.createAudioPlayer(),
+                    currentUserId = uid
+                )
+            }
+        }
+    )
+
+    val messagingViewModel: MessagingViewModel = viewModel(
+        key = "msg_$uid",
+        factory = viewModelFactory {
+            initializer {
+                MessagingViewModel(
+                    appContext = context.applicationContext,
+                    messagingRepository = appContainer.messagingRepository,
+                    audioPlayer = appContainer.createAudioPlayer(),
+                    voiceRecorder = appContainer.createVoiceSampleRecorder(),
+                    currentUserId = uid
+                )
+            }
+        }
+    )
+
+    val callsViewModel: CallsViewModel = viewModel(
+        key = "calls_$uid",
+        factory = viewModelFactory {
+            initializer {
+                CallsViewModel(
+                    callsRepository = appContainer.callsRepository,
+                    webRtcManager = appContainer.createWebRtcManager(),
+                    currentUserId = uid
+                )
+            }
+        }
+    )
+
+    val channelsViewModel: ChannelsViewModel = viewModel(
+        key = "channels_$uid",
+        factory = viewModelFactory {
+            initializer {
+                ChannelsViewModel(
+                    appContext = context.applicationContext,
+                    channelsRepository = appContainer.channelsRepository,
+                    audioPlayer = appContainer.createAudioPlayer(),
+                    currentUserId = uid
                 )
             }
         }
@@ -357,13 +454,27 @@ private fun AuthenticatedRoot(
             } else {
                 val publicProfile = (publicProfileState as? UiState.Success<PublicCreatorProfile?>)?.data
                 val currentSettings = (settingsState as? UiState.Success<UserPrivacySettings>)?.data
+
+                LaunchedEffect(profile.userId, currentSettings?.privateAccount) {
+                    safetyNotificationsViewModel.syncCreatorDirectoryAndPresence(
+                        profile = profile,
+                        privateAccount = currentSettings?.privateAccount ?: true
+                    )
+                }
+
                 MainAppShell(
+                    appContainer = appContainer,
                     profile = profile,
                     publicProfile = publicProfile,
                     settingsState = settingsState,
                     mutationState = mutationState,
                     studioViewModel = studioViewModel,
                     cloningViewModel = cloningViewModel,
+                    socialViewModel = socialViewModel,
+                    messagingViewModel = messagingViewModel,
+                    callsViewModel = callsViewModel,
+                    channelsViewModel = channelsViewModel,
+                    safetyNotificationsViewModel = safetyNotificationsViewModel,
                     themeMode = themeMode,
                     preferredLanguage = preferredLanguage,
                     onCheckUsername = { profileViewModel.checkUsernameAvailability(it) },
@@ -384,12 +495,18 @@ private fun AuthenticatedRoot(
 
 @Composable
 private fun MainAppShell(
+    appContainer: AppContainer,
     profile: UserPrivateProfile,
     publicProfile: PublicCreatorProfile?,
     settingsState: UiState<UserPrivacySettings>,
     mutationState: com.example.ui.profile.ProfileMutationState,
     studioViewModel: VoiceStudioViewModel,
     cloningViewModel: VoiceCloningViewModel,
+    socialViewModel: SocialViewModel,
+    messagingViewModel: MessagingViewModel,
+    callsViewModel: CallsViewModel,
+    channelsViewModel: ChannelsViewModel,
+    safetyNotificationsViewModel: NotificationsAndSafetyViewModel,
     themeMode: ThemeMode,
     preferredLanguage: String,
     onCheckUsername: (String) -> Unit,
@@ -417,8 +534,51 @@ private fun MainAppShell(
     val cloningMeter by cloningViewModel.recorderMeter.collectAsStateWithLifecycle()
     val cloningPlayback by cloningViewModel.playbackState.collectAsStateWithLifecycle()
 
-    val libraryCount = (generationsState as? UiState.Success)?.data?.size ?: 0
-    val customVoicesCount = (customVoicesState as? UiState.Success)?.data?.size ?: 0
+    val socialUiState by socialViewModel.uiState.collectAsStateWithLifecycle()
+    val feedPosts by socialViewModel.visibleFeedPosts.collectAsStateWithLifecycle()
+    val likedPostIds by socialViewModel.likedPostIds.collectAsStateWithLifecycle()
+    val creators by socialViewModel.creatorsDirectory.collectAsStateWithLifecycle()
+    val followingUids by socialViewModel.followingUids.collectAsStateWithLifecycle()
+    val friendUids by socialViewModel.friendUids.collectAsStateWithLifecycle()
+    val incomingRequests by socialViewModel.incomingFriendRequests.collectAsStateWithLifecycle()
+    val outgoingReqUids by socialViewModel.outgoingRequestReceiverUids.collectAsStateWithLifecycle()
+    val postComments by socialViewModel.commentsForSelectedPost.collectAsStateWithLifecycle()
+    val socialPlayback by socialViewModel.playbackState.collectAsStateWithLifecycle()
+
+    val chats by messagingViewModel.chats.collectAsStateWithLifecycle()
+    val presenceMap by messagingViewModel.presenceMap.collectAsStateWithLifecycle()
+    val messagingUiState by messagingViewModel.uiState.collectAsStateWithLifecycle()
+    val activeMessages by messagingViewModel.activeMessages.collectAsStateWithLifecycle()
+    val msgMeter by messagingViewModel.recorderMeter.collectAsStateWithLifecycle()
+    val msgPlayback by messagingViewModel.playbackState.collectAsStateWithLifecycle()
+
+    val activeCall by callsViewModel.activeCall.collectAsStateWithLifecycle()
+    val incomingCall by callsViewModel.incomingRingingCall.collectAsStateWithLifecycle()
+    val rtcState by callsViewModel.rtcState.collectAsStateWithLifecycle()
+    val callElapsed by callsViewModel.elapsedSeconds.collectAsStateWithLifecycle()
+    val callHistory by callsViewModel.callHistory.collectAsStateWithLifecycle()
+
+    val channelsUiState by channelsViewModel.uiState.collectAsStateWithLifecycle()
+    val channels by channelsViewModel.filteredChannels.collectAsStateWithLifecycle()
+    val channelMembers by channelsViewModel.selectedChannelMembers.collectAsStateWithLifecycle()
+    val channelPosts by channelsViewModel.selectedChannelPosts.collectAsStateWithLifecycle()
+    val channelPlayback by channelsViewModel.playbackState.collectAsStateWithLifecycle()
+
+    val notifications by safetyNotificationsViewModel.notifications.collectAsStateWithLifecycle()
+    val unreadNotifs by safetyNotificationsViewModel.unreadCount.collectAsStateWithLifecycle()
+    val blockedUsers by safetyNotificationsViewModel.blockedUsers.collectAsStateWithLifecycle()
+    val extendedPrivacy by safetyNotificationsViewModel.extendedPrivacy.collectAsStateWithLifecycle()
+    val subscription by safetyNotificationsViewModel.subscription.collectAsStateWithLifecycle()
+    val safetyUiState by safetyNotificationsViewModel.uiState.collectAsStateWithLifecycle()
+
+    val generationsList = (generationsState as? UiState.Success)?.data.orEmpty()
+    val customVoicesList = (customVoicesState as? UiState.Success)?.data.orEmpty()
+    val libraryCount = generationsList.size
+    val customVoicesCount = customVoicesList.size
+
+    val currentSettings = (settingsState as? UiState.Success)?.data
+    val isAdFreePlan = subscription.planId != SubscriptionPlan.FREE.id && subscription.status == "active"
+    val personalizedAllowed = (currentSettings?.personalizedAdsEligible == true) && extendedPrivacy.ageConfirmed18Plus
 
     val navItems = listOf(
         NavDestinationItem(
@@ -444,7 +604,7 @@ private fun MainAppShell(
         ),
         NavDestinationItem(
             route = ChimexRoutes.MESSAGES,
-            label = stringResource(R.string.nav_messages),
+            label = stringResource(R.string.connect_hub_title),
             selectedIcon = Icons.Rounded.ChatBubble,
             unselectedIcon = Icons.Outlined.ChatBubbleOutline,
             testTag = "nav_messages"
@@ -467,7 +627,7 @@ private fun MainAppShell(
             ChimexRoutes.PROFILE
         )
     }
-    val showPrimaryNav = currentRoute in topLevelRoutes
+    val showPrimaryNav = currentRoute in topLevelRoutes && activeCall == null
 
     val onSelectTab: (NavDestinationItem) -> Unit = { item ->
         navController.navigate(item.route) {
@@ -477,6 +637,13 @@ private fun MainAppShell(
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    LaunchedEffect(isAdFreePlan, personalizedAllowed) {
+        appContainer.monetizationManager.preloadInterstitialIfEligible(
+            isAdFreePlan = isAdFreePlan,
+            personalizedAllowed = personalizedAllowed
+        )
     }
 
     ChimexAmbientBackground {
@@ -513,9 +680,11 @@ private fun MainAppShell(
                                 profile = profile,
                                 libraryClipsCount = libraryCount,
                                 customVoicesCount = customVoicesCount,
+                                unreadNotificationsCount = unreadNotifs,
                                 onOpenStudioTab = { onSelectTab(navItems[1]) },
                                 onOpenVoiceCloning = { navController.navigate(ChimexRoutes.VOICE_CLONE) },
                                 onOpenLibrary = { navController.navigate(ChimexRoutes.LIBRARY) },
+                                onOpenNotifications = { navController.navigate(ChimexRoutes.NOTIFICATIONS) },
                                 onOpenEditProfile = {
                                     onClearMutationMessages()
                                     navController.navigate(ChimexRoutes.EDIT_PROFILE)
@@ -525,7 +694,79 @@ private fun MainAppShell(
                                     navController.navigate(ChimexRoutes.PRIVACY)
                                 },
                                 onOpenSettings = { navController.navigate(ChimexRoutes.SETTINGS) },
-                                bottomPadding = contentBottomPadding
+                                bottomPadding = contentBottomPadding,
+                                socialFeedContent = {
+                                    SocialFeedSection(
+                                        profile = profile,
+                                        uiState = socialUiState,
+                                        posts = feedPosts,
+                                        likedPostIds = likedPostIds,
+                                        creators = creators,
+                                        followingUids = followingUids,
+                                        friendUids = friendUids,
+                                        incomingFriendRequests = incomingRequests,
+                                        outgoingRequestReceiverUids = outgoingReqUids,
+                                        comments = postComments,
+                                        playbackState = socialPlayback,
+                                        generations = generationsList,
+                                        customVoices = customVoicesList,
+                                        allowVoiceSharing = extendedPrivacy.allowVoiceSharing,
+                                        isAdFreePlan = isAdFreePlan,
+                                        personalizedAdsAllowed = personalizedAllowed,
+                                        monetizationManager = appContainer.monetizationManager,
+                                        onSelectFilter = socialViewModel::selectFilter,
+                                        onSearchChange = socialViewModel::updateSearchQuery,
+                                        onOpenComments = socialViewModel::openComments,
+                                        onOpenCreatorProfile = socialViewModel::openCreatorProfile,
+                                        onPublishPost = { txt, vis, img, aud, gen, voice ->
+                                            socialViewModel.publishPost(
+                                                profile = profile,
+                                                text = txt,
+                                                visibility = vis,
+                                                imageUri = img,
+                                                audioUri = aud,
+                                                attachedGeneration = gen,
+                                                sharedVoice = voice,
+                                                allowVoiceSharing = extendedPrivacy.allowVoiceSharing
+                                            )
+                                        },
+                                        onToggleLike = { post -> socialViewModel.toggleLike(post, profile) },
+                                        onSubmitComment = { post, txt, replyTo ->
+                                            socialViewModel.submitComment(post, profile, txt, replyTo)
+                                        },
+                                        onRepost = { post -> socialViewModel.repostPost(post, profile) },
+                                        onDeletePost = socialViewModel::deletePost,
+                                        onPlayPostAudio = socialViewModel::playPostAudio,
+                                        onTrySharedVoice = { _ -> onSelectTab(navItems[2]) },
+                                        onToggleFollow = { targetUid -> socialViewModel.toggleFollow(targetUid, profile) },
+                                        onSendFriendRequest = { creator -> socialViewModel.sendFriendRequest(profile, creator) },
+                                        onRespondFriendRequest = { req, accept ->
+                                            socialViewModel.respondToFriendRequest(req, accept, profile)
+                                        },
+                                        onRemoveFriend = socialViewModel::removeFriend,
+                                        onStartChatWithCreator = { creator, isFriend ->
+                                            messagingViewModel.startOrOpenDirectChat(
+                                                targetUid = creator.userId,
+                                                targetName = creator.fullName,
+                                                areFriends = isFriend
+                                            ) {
+                                                navController.navigate(ChimexRoutes.CHAT_DETAIL)
+                                            }
+                                        },
+                                        onStartCallWithCreator = { creator, isVideo, isFriend ->
+                                            callsViewModel.startOutgoingCall(
+                                                callerProfile = profile,
+                                                calleeUid = creator.userId,
+                                                calleeName = creator.fullName,
+                                                isVideo = isVideo,
+                                                areFriends = isFriend
+                                            )
+                                        },
+                                        onBlockCreator = socialViewModel::blockCreator,
+                                        onReportContent = socialViewModel::reportContent,
+                                        onDismissMessages = socialViewModel::clearMessages
+                                    )
+                                }
                             )
                         }
 
@@ -542,7 +783,16 @@ private fun MainAppShell(
                                 onSpeedChange = studioViewModel::updateSpeed,
                                 onPitchChange = studioViewModel::updatePitch,
                                 onPreviewVoice = { studioViewModel.previewVoice(null) },
-                                onGenerateSpeech = studioViewModel::generateSpeech,
+                                onGenerateSpeech = {
+                                    studioViewModel.generateSpeech()
+                                    appContainer.monetizationManager.maybeShowInterstitial(
+                                        activity = context.findActivity(),
+                                        isCallActive = activeCall != null,
+                                        isRecordingMic = cloningMeter.isRecording || msgMeter.isRecording,
+                                        isSynthesizing = true,
+                                        isAdFreePlan = isAdFreePlan
+                                    )
+                                },
                                 onCancelSynthesis = studioViewModel::cancelSynthesis,
                                 onPlayPauseActive = studioViewModel::playOrToggleActiveClip,
                                 onSeekAudio = studioViewModel::seekToFraction,
@@ -585,24 +835,147 @@ private fun MainAppShell(
                         }
 
                         composable(ChimexRoutes.MESSAGES) {
-                            MessagesHubScreen(
-                                onOpenPrivacy = {
-                                    onClearMutationMessages()
-                                    navController.navigate(ChimexRoutes.PRIVACY)
+                            ConnectHubScreen(
+                                currentUserId = profile.userId,
+                                chats = chats,
+                                channels = channels,
+                                channelSearch = channelsUiState.searchQuery,
+                                callHistory = callHistory,
+                                creators = creators,
+                                friendUids = friendUids,
+                                presenceMap = presenceMap,
+                                isSending = messagingUiState.isSending || channelsUiState.isSubmitting,
+                                errorMessage = messagingUiState.errorMessage ?: channelsUiState.errorMessage,
+                                onStartDirectChat = { creator, isFriend ->
+                                    messagingViewModel.startOrOpenDirectChat(creator.userId, creator.fullName, isFriend) {
+                                        navController.navigate(ChimexRoutes.CHAT_DETAIL)
+                                    }
+                                },
+                                onCreateGroup = { name, desc, members, uri, msgAdmins, addAdmins ->
+                                    messagingViewModel.createGroupChat(name, desc, members, uri, msgAdmins, addAdmins) {
+                                        navController.navigate(ChimexRoutes.CHAT_DETAIL)
+                                    }
+                                },
+                                onOpenChat = { chat ->
+                                    messagingViewModel.openChat(chat.docId)
+                                    navController.navigate(ChimexRoutes.CHAT_DETAIL)
+                                },
+                                onChannelSearchChange = channelsViewModel::updateSearch,
+                                onCreateChannel = { name, desc, priv, uri ->
+                                    channelsViewModel.createChannel(profile, name, desc, priv, uri) {
+                                        navController.navigate(ChimexRoutes.CHANNEL_DETAIL)
+                                    }
+                                },
+                                onOpenChannel = { ch ->
+                                    channelsViewModel.selectChannel(ch.docId)
+                                    navController.navigate(ChimexRoutes.CHANNEL_DETAIL)
+                                },
+                                onRedialCall = { peerUid, peerName, isVideo ->
+                                    callsViewModel.startOutgoingCall(
+                                        callerProfile = profile,
+                                        calleeUid = peerUid,
+                                        calleeName = peerName,
+                                        isVideo = isVideo,
+                                        areFriends = peerUid in friendUids
+                                    )
+                                },
+                                onDismissError = {
+                                    messagingViewModel.clearMessages()
+                                    channelsViewModel.clearMessages()
                                 },
                                 bottomPadding = contentBottomPadding
                             )
+                        }
+
+                        composable(ChimexRoutes.CHAT_DETAIL) {
+                            val activeChat = chats.firstOrNull { it.docId == messagingUiState.activeChatId }
+                            if (activeChat != null) {
+                                ChatDetailScreen(
+                                    chat = activeChat,
+                                    profile = profile,
+                                    messages = activeMessages,
+                                    creators = creators,
+                                    presenceMap = presenceMap,
+                                    generations = generationsList,
+                                    recorderMeter = msgMeter,
+                                    playbackState = msgPlayback,
+                                    uiState = messagingUiState,
+                                    onTypingChanged = { typing -> messagingViewModel.notifyTyping(activeChat.docId, typing) },
+                                    onSendText = { txt -> messagingViewModel.sendTextMessage(activeChat, profile, txt) },
+                                    onSendImage = { uri, cap -> messagingViewModel.sendImageMessage(activeChat, profile, uri, cap) },
+                                    onSendAudio = { uri, clip -> messagingViewModel.sendAudioAttachment(activeChat, profile, uri, clip) },
+                                    onStartVoiceNote = { messagingViewModel.startVoiceNote(activeChat, profile) },
+                                    onStopVoiceNote = { messagingViewModel.stopAndSendVoiceNote(activeChat, profile) },
+                                    onMicPermissionDenied = messagingViewModel::onMicPermissionDenied,
+                                    onPlayAudio = messagingViewModel::playAudioMessage,
+                                    onToggleReaction = { msg, emoji -> messagingViewModel.toggleReaction(activeChat.docId, msg, emoji) },
+                                    onDeleteMessage = { msgId -> messagingViewModel.deleteMessage(activeChat.docId, msgId) },
+                                    onUpdateGroupSettings = { name, desc, mA, aA ->
+                                        messagingViewModel.updateGroupSettings(activeChat.docId, name, desc, mA, aA)
+                                    },
+                                    onUpdateGroupMembersAdmins = { members, admins ->
+                                        messagingViewModel.updateGroupMembersAndAdmins(activeChat.docId, members, admins)
+                                    },
+                                    onStartCall = { peerUid, peerName, isVideo ->
+                                        callsViewModel.startOutgoingCall(
+                                            callerProfile = profile,
+                                            calleeUid = peerUid,
+                                            calleeName = peerName,
+                                            isVideo = isVideo,
+                                            areFriends = peerUid in friendUids
+                                        )
+                                    },
+                                    onBack = {
+                                        messagingViewModel.openChat(null)
+                                        navController.popBackStack()
+                                    }
+                                )
+                            }
+                        }
+
+                        composable(ChimexRoutes.CHANNEL_DETAIL) {
+                            val selectedChannel = channels.firstOrNull { it.docId == channelsUiState.selectedChannelId }
+                            if (selectedChannel != null) {
+                                ChannelDetailScreen(
+                                    channel = selectedChannel,
+                                    currentUserId = profile.userId,
+                                    members = channelMembers,
+                                    posts = channelPosts,
+                                    creatorsDirectory = creators,
+                                    generations = generationsList,
+                                    playbackState = channelPlayback,
+                                    isSubmitting = channelsUiState.isSubmitting,
+                                    onToggleSubscribe = { sub ->
+                                        channelsViewModel.toggleSubscription(selectedChannel, profile, sub)
+                                    },
+                                    onAddMember = { memberUid, username, makeAdmin ->
+                                        channelsViewModel.addMemberOrAdmin(selectedChannel, memberUid, username, makeAdmin)
+                                    },
+                                    onPublishPost = { title, body, ann, uri, clip ->
+                                        channelsViewModel.publishChannelPost(selectedChannel, profile, title, body, ann, uri, clip)
+                                    },
+                                    onPlayAudio = channelsViewModel::playChannelAudio,
+                                    onBack = {
+                                        channelsViewModel.selectChannel(null)
+                                        navController.popBackStack()
+                                    }
+                                )
+                            }
                         }
 
                         composable(ChimexRoutes.PROFILE) {
                             ProfileScreen(
                                 privateProfile = profile,
                                 publicProfile = publicProfile,
+                                unreadNotificationsCount = unreadNotifs,
                                 onEditProfile = {
                                     onClearMutationMessages()
                                     navController.navigate(ChimexRoutes.EDIT_PROFILE)
                                 },
                                 onOpenLibrary = { navController.navigate(ChimexRoutes.LIBRARY) },
+                                onOpenNotifications = { navController.navigate(ChimexRoutes.NOTIFICATIONS) },
+                                onOpenBlockedUsers = { navController.navigate(ChimexRoutes.BLOCKED_USERS) },
+                                onOpenMonetization = { navController.navigate(ChimexRoutes.MONETIZATION) },
                                 onOpenSettings = { navController.navigate(ChimexRoutes.SETTINGS) },
                                 onOpenPrivacy = {
                                     onClearMutationMessages()
@@ -611,6 +984,53 @@ private fun MainAppShell(
                                 onOpenAbout = { navController.navigate(ChimexRoutes.ABOUT) },
                                 onSignOut = onSignOut,
                                 bottomPadding = contentBottomPadding
+                            )
+                        }
+
+                        composable(ChimexRoutes.NOTIFICATIONS) {
+                            NotificationsCenterScreen(
+                                notifications = notifications,
+                                onMarkRead = safetyNotificationsViewModel::markNotificationRead,
+                                onMarkAllRead = safetyNotificationsViewModel::markAllNotificationsRead,
+                                onRegisterToken = safetyNotificationsViewModel::registerPushToken,
+                                onNotificationTap = { notif ->
+                                    when (notif.type) {
+                                        "message" -> {
+                                            messagingViewModel.openChat(notif.referenceId)
+                                            navController.navigate(ChimexRoutes.CHAT_DETAIL)
+                                        }
+                                        "channel_post" -> {
+                                            channelsViewModel.selectChannel(notif.referenceId)
+                                            navController.navigate(ChimexRoutes.CHANNEL_DETAIL)
+                                        }
+                                        "voice_ready" -> navController.navigate(ChimexRoutes.LIBRARY)
+                                        "clone_ready" -> onSelectTab(navItems[2])
+                                        else -> onSelectTab(navItems[0])
+                                    }
+                                },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ChimexRoutes.BLOCKED_USERS) {
+                            BlockedUsersScreen(
+                                blockedUsers = blockedUsers,
+                                onUnblock = safetyNotificationsViewModel::unblockUser,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ChimexRoutes.MONETIZATION) {
+                            MonetizationAndSubscriptionsScreen(
+                                subscription = subscription,
+                                adStatus = safetyNotificationsViewModel.adStatus,
+                                personalizedAdsAllowed = currentSettings?.personalizedAdsEligible ?: false,
+                                ageConfirmed18Plus = extendedPrivacy.ageConfirmed18Plus,
+                                uiState = safetyUiState,
+                                monetizationManager = appContainer.monetizationManager,
+                                onSelectPlan = safetyNotificationsViewModel::selectSubscriptionPlan,
+                                onDismissMessages = safetyNotificationsViewModel::clearMessages,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -643,6 +1063,15 @@ private fun MainAppShell(
                                     studioViewModel.buildShareIntent(record.fileName, record.title)?.let { intent ->
                                         context.startActivity(intent)
                                     }
+                                },
+                                onPublishToSocial = { record ->
+                                    socialViewModel.publishPost(
+                                        profile = profile,
+                                        text = record.title,
+                                        visibility = "public",
+                                        attachedGeneration = record,
+                                        onPublished = { onSelectTab(navItems[0]) }
+                                    )
                                 },
                                 onRenameGeneration = studioViewModel::renameGeneration,
                                 onDeleteGeneration = studioViewModel::deleteGeneration,
@@ -712,6 +1141,7 @@ private fun MainAppShell(
                             SettingsScreen(
                                 themeMode = themeMode,
                                 preferredLanguage = preferredLanguage,
+                                adStatus = safetyNotificationsViewModel.adStatus,
                                 onSelectThemeMode = onSelectThemeMode,
                                 onBack = { navController.popBackStack() }
                             )
@@ -721,7 +1151,21 @@ private fun MainAppShell(
                             PrivacySecurityScreen(
                                 settingsState = settingsState,
                                 mutationState = mutationState,
+                                extendedPrivacy = extendedPrivacy,
+                                currentUsername = profile.username,
+                                isDeletingAccount = safetyUiState.isBusy,
                                 onUpdateSettings = onUpdatePrivacySettings,
+                                onUpdateExtendedPrivacy = { updated: ExtendedCreatorPrivacy ->
+                                    safetyNotificationsViewModel.updateExtendedPrivacy(
+                                        profile = profile,
+                                        privateAccount = currentSettings?.privateAccount ?: true,
+                                        updated = updated
+                                    )
+                                },
+                                onOpenBlockedUsers = { navController.navigate(ChimexRoutes.BLOCKED_USERS) },
+                                onDeleteAccount = {
+                                    safetyNotificationsViewModel.deleteAccount(profile.username) { }
+                                },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -729,6 +1173,34 @@ private fun MainAppShell(
                         composable(ChimexRoutes.ABOUT) {
                             AboutScreen(onBack = { navController.popBackStack() })
                         }
+                    }
+
+                    // Global Incoming WebRTC Call Banner (any screen except active call)
+                    val ringing = incomingCall
+                    if (ringing != null && activeCall == null) {
+                        IncomingCallOverlay(
+                            call = ringing,
+                            onAccept = { callsViewModel.acceptIncomingCall(ringing) },
+                            onReject = { callsViewModel.rejectIncomingCall(ringing) },
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    }
+
+                    // Full-screen Active WebRTC Call UI
+                    val currentCall = activeCall
+                    if (currentCall != null) {
+                        ActiveWebRtcCallScreen(
+                            call = currentCall,
+                            currentUserId = profile.userId,
+                            rtcState = rtcState,
+                            elapsedSeconds = callElapsed,
+                            onAttachRenderers = callsViewModel::attachVideoRenderers,
+                            onToggleMute = callsViewModel::toggleMute,
+                            onToggleSpeaker = callsViewModel::toggleSpeaker,
+                            onToggleCamera = callsViewModel::toggleCamera,
+                            onSwitchCamera = callsViewModel::switchCamera,
+                            onEndCall = callsViewModel::endActiveCall
+                        )
                     }
 
                     if (!useRail && showPrimaryNav) {

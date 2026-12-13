@@ -80,6 +80,35 @@ data class ExtractAudioResponse(
     val error: String? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class PushNotificationPayload(
+    val targetUid: String,
+    val title: String,
+    val body: String,
+    val type: String,
+    val referenceId: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class PushNotificationResponse(
+    val ok: Boolean = false,
+    val sentCount: Int = 0,
+    val error: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class IceServerConfigDto(
+    val urls: List<String> = emptyList(),
+    val username: String? = null,
+    val credential: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class IceConfigResponse(
+    val ok: Boolean = false,
+    val iceServers: List<IceServerConfigDto> = emptyList()
+)
+
 interface ChimexAuthBackendApi {
     @POST("auth/register/request-otp")
     suspend fun requestRegistrationOtp(@Body payload: RequestRegisterOtpPayload): Response<OtpDispatchResponse>
@@ -101,6 +130,22 @@ interface ChimexAuthBackendApi {
         @retrofit2.http.Header("Authorization") bearerAuth: String,
         @Body payload: ExtractAudioPayload
     ): Response<ExtractAudioResponse>
+
+    @POST("notifications/send")
+    suspend fun sendPushNotification(
+        @retrofit2.http.Header("Authorization") bearerAuth: String,
+        @Body payload: PushNotificationPayload
+    ): Response<PushNotificationResponse>
+
+    @POST("rtc/ice-config")
+    suspend fun fetchIceConfig(
+        @retrofit2.http.Header("Authorization") bearerAuth: String
+    ): Response<IceConfigResponse>
+
+    @POST("account/delete")
+    suspend fun deleteAccountOnBackend(
+        @retrofit2.http.Header("Authorization") bearerAuth: String
+    ): Response<OtpDispatchResponse>
 }
 
 class BackendNotConfiguredException(

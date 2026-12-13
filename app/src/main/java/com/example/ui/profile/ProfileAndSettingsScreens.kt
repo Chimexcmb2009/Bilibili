@@ -33,19 +33,23 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,17 +75,20 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.UiState
 import com.example.domain.model.ChimexRoadmap
+import com.example.domain.model.ExtendedCreatorPrivacy
 import com.example.domain.model.PhaseState
 import com.example.domain.model.PublicCreatorProfile
 import com.example.domain.model.UserPrivacySettings
 import com.example.domain.model.UserPrivateProfile
 import com.example.service.ChimexBackendClient
+import com.example.service.monetization.AdConfigurationStatus
 import com.example.ui.components.ChimexAmbientBackground
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPrimaryButton
 import com.example.ui.components.GlassSecondaryButton
 import com.example.ui.components.GlassStatusBanner
 import com.example.ui.components.GlassTextField
+import com.example.ui.notifications.DeleteAccountDialog
 import com.example.ui.theme.ThemeMode
 
 private val StudioLanguages = listOf(
@@ -248,8 +255,12 @@ fun ProfileCompletionScreen(
 fun ProfileScreen(
     privateProfile: UserPrivateProfile,
     publicProfile: PublicCreatorProfile?,
+    unreadNotificationsCount: Int = 0,
     onEditProfile: () -> Unit,
     onOpenLibrary: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenBlockedUsers: () -> Unit = {},
+    onOpenMonetization: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -340,6 +351,27 @@ fun ProfileScreen(
                         testTag = "profile_library_row"
                     )
                     ProfileMenuRow(
+                        icon = Icons.Rounded.Notifications,
+                        title = stringResource(R.string.notifications_title),
+                        subtitle = if (unreadNotificationsCount > 0) "$unreadNotificationsCount unread alerts" else "Followers, calls, messages & voice alerts",
+                        onClick = onOpenNotifications,
+                        testTag = "profile_notifications_row"
+                    )
+                    ProfileMenuRow(
+                        icon = Icons.Rounded.WorkspacePremium,
+                        title = stringResource(R.string.monetization_title),
+                        subtitle = "Subscriptions, ad preferences & AdMob status",
+                        onClick = onOpenMonetization,
+                        testTag = "profile_monetization_row"
+                    )
+                    ProfileMenuRow(
+                        icon = Icons.Rounded.Block,
+                        title = "Blocked Accounts",
+                        subtitle = "Manage blocked users and anti-abuse controls",
+                        onClick = onOpenBlockedUsers,
+                        testTag = "profile_blocked_row"
+                    )
+                    ProfileMenuRow(
                         icon = Icons.Rounded.Settings,
                         title = stringResource(R.string.settings_title),
                         subtitle = "Theme mode, studio language, diagnostics",
@@ -349,7 +381,7 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Rounded.Security,
                         title = stringResource(R.string.privacy_title),
-                        subtitle = "Private by default, calls & messaging safety",
+                        subtitle = "Private by default, calls, safety & account deletion",
                         onClick = onOpenPrivacy,
                         testTag = "profile_privacy_row"
                     )
@@ -503,6 +535,7 @@ fun EditProfileScreen(
 fun SettingsScreen(
     themeMode: ThemeMode,
     preferredLanguage: String,
+    adStatus: AdConfigurationStatus? = null,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onBack: () -> Unit
 ) {
@@ -552,12 +585,19 @@ fun SettingsScreen(
                         Text("Environment & Backend Diagnostics", style = MaterialTheme.typography.titleMedium)
                     }
                     DiagnosticRow("Firebase Auth (Google)", "Active")
-                    DiagnosticRow("Cloud Firestore", "Connected")
+                    DiagnosticRow("Cloud Firestore (Named DB)", "Connected")
+                    DiagnosticRow("Firebase Storage", "Zero-Trust Rules")
+                    DiagnosticRow("Firebase Cloud Messaging", "Registered")
                     DiagnosticRow("App Check", "Configured")
-                    DiagnosticRow("Gemini Cloud TTS", "gemini-3.8-flash-tts")
+                    DiagnosticRow("Gemini Cloud TTS", "gemini-2.5-flash-preview-tts")
+                    DiagnosticRow("WebRTC Calling Engine", "STUN / Env TURN")
                     DiagnosticRow("MP3 Export Engine", "LAME Pure-Java")
                     DiagnosticRow(
-                        "Email OTP Cloud Function",
+                        "AdMob Monetization",
+                        if (adStatus?.bannerConfigured == true) "Configured" else "Needs Ad Unit IDs"
+                    )
+                    DiagnosticRow(
+                        "Cloud Functions API",
                         if (ChimexBackendClient.isEmailOtpBackendConfigured) "Configured" else "Pending CHIMEX_FUNCTIONS_BASE_URL"
                     )
                     DiagnosticRow("Studio Language", preferredLanguage)
@@ -571,9 +611,29 @@ fun SettingsScreen(
 fun PrivacySecurityScreen(
     settingsState: UiState<UserPrivacySettings>,
     mutationState: ProfileMutationState,
+    extendedPrivacy: ExtendedCreatorPrivacy = ExtendedCreatorPrivacy(),
+    currentUsername: String = "",
+    isDeletingAccount: Boolean = false,
     onUpdateSettings: (UserPrivacySettings) -> Unit,
+    onUpdateExtendedPrivacy: (ExtendedCreatorPrivacy) -> Unit = {},
+    onOpenBlockedUsers: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showDeleteDialog && currentUsername.isNotBlank()) {
+        DeleteAccountDialog(
+            expectedUsername = currentUsername,
+            isBusy = isDeletingAccount,
+            onConfirmDelete = {
+                showDeleteDialog = false
+                onDeleteAccount()
+            },
+            onDismiss = { showDeleteDialog = false }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -652,13 +712,84 @@ fun PrivacySecurityScreen(
                             )
                             PrivacyToggleRow(
                                 title = "Personalized Ads Eligibility",
-                                description = "Off by default for age-appropriate and privacy-conscious advertising.",
+                                description = "Off by default; requires 18+ confirmation.",
                                 checked = settings.personalizedAdsEligible,
                                 onCheckedChange = {
                                     onUpdateSettings(settings.copy(personalizedAdsEligible = it))
                                 },
                                 testTag = "privacy_ads_switch"
                             )
+                            PrivacyToggleRow(
+                                title = "Allow Public Voice Sharing",
+                                description = "Permit sharing your custom cloned voice samples in public feed posts.",
+                                checked = extendedPrivacy.allowVoiceSharing,
+                                onCheckedChange = {
+                                    onUpdateExtendedPrivacy(extendedPrivacy.copy(allowVoiceSharing = it))
+                                },
+                                testTag = "privacy_voice_sharing_switch"
+                            )
+                            PrivacyToggleRow(
+                                title = "Show Online Status",
+                                description = "Display live online indicator to contacts in chats.",
+                                checked = extendedPrivacy.showOnlineStatus,
+                                onCheckedChange = {
+                                    onUpdateExtendedPrivacy(extendedPrivacy.copy(showOnlineStatus = it))
+                                },
+                                testTag = "privacy_online_status_switch"
+                            )
+                            PrivacyToggleRow(
+                                title = "Confirm Age 13+ (Required for Social)",
+                                description = "Verifies minimum age eligibility for Chimex Voice creator features.",
+                                checked = extendedPrivacy.ageConfirmed13Plus,
+                                onCheckedChange = {
+                                    onUpdateExtendedPrivacy(extendedPrivacy.copy(ageConfirmed13Plus = it))
+                                },
+                                testTag = "privacy_age_13_switch"
+                            )
+                            PrivacyToggleRow(
+                                title = "Confirm Age 18+ (Ad Eligibility)",
+                                description = "Required before personalized advertising may be enabled.",
+                                checked = extendedPrivacy.ageConfirmed18Plus,
+                                onCheckedChange = {
+                                    onUpdateExtendedPrivacy(
+                                        extendedPrivacy.copy(
+                                            ageConfirmed13Plus = extendedPrivacy.ageConfirmed13Plus || it,
+                                            ageConfirmed18Plus = it
+                                        )
+                                    )
+                                },
+                                testTag = "privacy_age_18_switch"
+                            )
+                        }
+                    }
+
+                    GlassSecondaryButton(
+                        text = "Manage Blocked Users",
+                        onClick = onOpenBlockedUsers,
+                        leadingIcon = Icons.Rounded.Block,
+                        testTag = "privacy_blocked_users_button"
+                    )
+
+                    if (currentUsername.isNotBlank()) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Account Deletion",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    "Permanently delete your Chimex Voice account, Firebase Auth identity, profile, and voice library.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                GlassSecondaryButton(
+                                    text = "Delete Account Permanently",
+                                    onClick = { showDeleteDialog = true },
+                                    leadingIcon = Icons.Rounded.DeleteForever,
+                                    testTag = "privacy_delete_account_button"
+                                )
+                            }
                         }
                     }
                 }

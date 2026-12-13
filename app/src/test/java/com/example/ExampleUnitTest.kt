@@ -147,4 +147,100 @@ class ExampleUnitTest {
         assertEquals(15_000.toShort(), monoBuf.getShort(0))
         assertEquals(0.toShort(), monoBuf.getShort(2))
     }
+
+    @Test
+    fun `GeminiAiVoiceProvider keeps odd-boundary streamed PCM chunks aligned and parses sample rates`() {
+        assertEquals(24_000, com.example.service.voice.GeminiAiVoiceProvider.parseSampleRateFromMime("audio/l16;rate=24000"))
+        assertEquals(16_000, com.example.service.voice.GeminiAiVoiceProvider.parseSampleRateFromMime("AUDIO/L16; rate=16000; endianness=little-endian"))
+        assertEquals(null, com.example.service.voice.GeminiAiVoiceProvider.parseSampleRateFromMime("audio/wav"))
+
+        val out = java.io.ByteArrayOutputStream()
+        var carry: Byte? = null
+        // Chunk 1: 3 bytes (1 sample + 1 odd byte)
+        carry = com.example.service.voice.GeminiAiVoiceProvider.appendEvenAlignedPcm(
+            out,
+            byteArrayOf(0x01, 0x02, 0x03),
+            carry
+        )
+        assertEquals(2, out.size())
+        assertEquals(0x03.toByte(), carry)
+
+        // Chunk 2: 3 bytes -> combined with carry (0x03 + 0x04 = sample 2, plus 0x05 + 0x06 = sample 3)
+        carry = com.example.service.voice.GeminiAiVoiceProvider.appendEvenAlignedPcm(
+            out,
+            byteArrayOf(0x04, 0x05, 0x06),
+            carry
+        )
+        assertEquals(null, carry)
+        assertEquals(6, out.size())
+        assertTrue(byteArrayOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x06).contentEquals(out.toByteArray()))
+    }
+
+    @Test
+    fun `FirebaseAiDiagnostics explains App Check 403 and disabled API clearly`() {
+        val prevInjected = com.example.core.AppCheckDiagnostics.launchTokenInjected
+        val prevUuid = com.example.core.AppCheckDiagnostics.activeDebugTokenUuid
+        try {
+            com.example.core.AppCheckDiagnostics.launchTokenInjected = false
+            com.example.core.AppCheckDiagnostics.activeDebugTokenUuid = "11111111-2222-3333-4444-555555555555"
+            val appCheckErr = com.example.core.FirebaseAiDiagnostics.formatAiError(
+                IllegalStateException("HTTP 403 Firebase App Check token is invalid"),
+                "Gemini Text-to-Speech"
+            )
+            assertTrue(appCheckErr.message!!.contains("App Check"))
+            assertTrue(appCheckErr.message!!.contains("11111111-2222-3333-4444-555555555555"))
+
+            val disabledErr = com.example.core.FirebaseAiDiagnostics.formatAiError(
+                IllegalStateException("Firebase AI Logic API is disabled for this project"),
+                "Voice Cloning AI Profiling"
+            )
+            assertTrue(disabledErr.message!!.contains("not enabled"))
+        } finally {
+            com.example.core.AppCheckDiagnostics.launchTokenInjected = prevInjected
+            com.example.core.AppCheckDiagnostics.activeDebugTokenUuid = prevUuid
+        }
+    }
+
+    @Test
+    fun `Mp3AudioExporter encodes 16kHz microphone WAV cleanly to valid MP3`() {
+        val sampleRate = 16_000
+        val sampleCount = 8_000 // 500ms
+        val pcmBuffer = ByteBuffer.allocate(sampleCount * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until sampleCount) {
+            val s = (sin(2.0 * PI * 330.0 * i / sampleRate) * 14_000.0).toInt().toShort()
+            pcmBuffer.putShort(s)
+        }
+        val wavBytes = PcmWavCodec.createWavBytes(pcmBuffer.array(), sampleRateHz = sampleRate, channels = 1, bitsPerSample = 16)
+        val tmpWav = File.createTempFile("chimex_mic_16k_", ".wav")
+        val tmpMp3 = File.createTempFile("chimex_mic_16k_", ".mp3")
+        try {
+            tmpWav.writeBytes(wavBytes)
+            Mp3AudioExporter.encodeWavFileToMp3File(tmpWav, tmpMp3)
+            assertTrue(tmpMp3.length() > 512L)
+        } finally {
+            tmpWav.delete()
+            tmpMp3.delete()
+        }
+    }
+
+    @Test
+    fun `MonetizationManager validates AdMob unit IDs and SubscriptionPlan tiers`() {
+        assertFalse(com.example.service.monetization.MonetizationManager.isUnitConfigured("UNCONFIGURED"))
+        assertFalse(com.example.service.monetization.MonetizationManager.isUnitConfigured(""))
+        assertTrue(
+            com.example.service.monetization.MonetizationManager.isUnitConfigured(
+                "ca-app-pub-3940256099942544/6300978111"
+            )
+        )
+        assertTrue(com.example.domain.model.SubscriptionPlan.CREATOR_PRO_MONTHLY.adFree)
+        assertFalse(com.example.domain.model.SubscriptionPlan.FREE.adFree)
+    }
+
+    @Test
+    fun `ChimexRoadmap organizes full platform into Phases 1 through 4`() {
+        val phases = com.example.domain.model.ChimexRoadmap
+        assertEquals(4, phases.size)
+        assertEquals(listOf(1, 2, 3, 4), phases.map { it.number })
+        assertTrue(phases.all { it.status == com.example.domain.model.PhaseState.COMPLETED })
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.service.voice
 
 import android.util.Log
+import com.example.core.FirebaseAiDiagnostics
 import com.example.domain.model.SynthesisProgress
 import com.example.domain.model.SynthesizedAudio
 import com.example.domain.model.VoiceCatalogItem
@@ -11,6 +12,7 @@ import com.example.domain.voice.TextChunker
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.InlineDataPart
 import com.google.firebase.ai.type.PublicPreviewAPI
@@ -78,7 +80,7 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
                             statusLabel = if (chunks.size > 1) {
                                 "Streaming AI audio chunk ${index + 1} of ${chunks.size}..."
                             } else {
-                                "Streaming studio voice from Gemini..."
+                                "Generating studio voice with Gemini..."
                             }
                         )
                     )
@@ -91,7 +93,7 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
                         }
                     }
 
-                    val chunkAudio = runWithFallback(
+                    val chunkResult = runWithFallback(
                         primaryFactory = {
                             aiBackend.generativeModel(
                                 modelName = PRIMARY_TTS_MODEL,
@@ -105,49 +107,27 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
                             )
                         }
                     ) { model ->
-                        val chunkBuffer = ByteArrayOutputStream()
-                        model.generateContentStream(prompt).collect { response ->
-                            val inlineParts = response.inlineDataParts.ifEmpty {
-                                response.candidates
-                                    .firstOrNull()
-                                    ?.content
-                                    ?.parts
-                                    ?.filterIsInstance<InlineDataPart>()
-                                    .orEmpty()
-                            }
-                            for (part in inlineParts) {
-                                val bytes = part.inlineData
-                                if (bytes.isEmpty()) continue
-                                val mime = part.mimeType.lowercase()
-                                if (mime.contains("wav")) {
-                                    val parsed = PcmWavCodec.extractPcmFromWavOrRaw(bytes)
-                                    sampleRate = parsed.sampleRateHz
-                                    channels = parsed.channels
-                                    bitsPerSample = parsed.bitsPerSample
-                                    chunkBuffer.write(parsed.pcmBytes)
-                                } else {
-                                    chunkBuffer.write(bytes)
-                                }
-                            }
-                        }
-                        chunkBuffer.toByteArray()
+                        synthesizeChunkWithModel(model, prompt)
                     }
 
-                    if (chunkAudio.isNotEmpty()) {
-                        combinedPcm.write(chunkAudio)
+                    if (chunkResult.pcmBytes.isNotEmpty()) {
+                        sampleRate = chunkResult.sampleRateHz
+                        channels = chunkResult.channels
+                        bitsPerSample = chunkResult.bitsPerSample
+                        combinedPcm.write(chunkResult.pcmBytes)
                     }
                 }
 
                 val finalPcm = combinedPcm.toByteArray()
                 if (finalPcm.isEmpty()) {
-                    throw IllegalStateException("Gemini TTS returned an empty audio stream.")
+                    throw IllegalStateException("Gemini TTS returned an empty audio response. Try shortening or rephrasing the text.")
                 }
 
                 onProgress(
                     SynthesisProgress(
                         completedChunks = chunks.size,
                         totalChunks = chunks.size,
-                        statusLabel = "Encoding audio & waveform..."
+                        statusLabel = "Encoding MP3 & waveform..."
                     )
                 )
 
@@ -177,9 +157,86 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Gemini TTS synthesis failed", e)
-            Result.failure(e)
+            Result.failure(FirebaseAiDiagnostics.formatAiError(e, "Gemini Text-to-Speech"))
         }
+    }
+
+    private suspend fun synthesizeChunkWithModel(
+        model: GenerativeModel,
+        prompt: com.google.firebase.ai.type.Content
+    ): ChunkAudioResult {
+        val chunkBuffer = ByteArrayOutputStream()
+        var carryByte: Byte? = null
+        var sampleRate = PcmWavCodec.DEFAULT_GEMINI_SAMPLE_RATE
+        var channels = PcmWavCodec.DEFAULT_CHANNELS
+        var bitsPerSample = PcmWavCodec.DEFAULT_BITS_PER_SAMPLE
+
+        fun collectParts(response: GenerateContentResponse) {
+            val inlineParts = response.inlineDataParts.ifEmpty {
+                response.candidates
+                    .firstOrNull()
+                    ?.content
+                    ?.parts
+                    ?.filterIsInstance<InlineDataPart>()
+                    .orEmpty()
+            }
+            for (part in inlineParts) {
+                val bytes = part.inlineData
+                if (bytes.isEmpty()) continue
+                val mime = part.mimeType.lowercase()
+                if (mime.contains("wav")) {
+                    val parsed = PcmWavCodec.extractPcmFromWavOrRaw(bytes)
+                    sampleRate = parsed.sampleRateHz
+                    channels = parsed.channels
+                    bitsPerSample = parsed.bitsPerSample
+                    val evenLen = parsed.pcmBytes.size and 1.inv()
+                    if (evenLen > 0) {
+                        chunkBuffer.write(parsed.pcmBytes, 0, evenLen)
+                    }
+                } else {
+                    parseSampleRateFromMime(mime)?.let { parsedRate ->
+                        sampleRate = parsedRate
+                    }
+                    carryByte = appendEvenAlignedPcm(chunkBuffer, bytes, carryByte)
+                }
+            }
+        }
+
+        // 1. Primary path: low-latency streaming raw PCM (audio/l16) or WAV
+        var streamError: Exception? = null
+        try {
+            model.generateContentStream(prompt).collect { response ->
+                collectParts(response)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e) && !isStreamFallbackCandidate(e)) {
+                throw e
+            }
+            streamError = e
+            Log.w(TAG, "Streaming TTS chunk hit recoverable issue, checking unary generateContent", e)
+        }
+
+        // 2. Unary fallback if stream yielded zero PCM bytes or hit a stream-only issue
+        if (chunkBuffer.size() == 0) {
+            try {
+                val unaryResponse = model.generateContent(prompt)
+                carryByte = null
+                collectParts(unaryResponse)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (unaryErr: Exception) {
+                throw streamError ?: unaryErr
+            }
+        }
+
+        return ChunkAudioResult(
+            pcmBytes = chunkBuffer.toByteArray(),
+            sampleRateHz = sampleRate,
+            channels = channels,
+            bitsPerSample = bitsPerSample
+        )
     }
 
     private suspend fun <T> runWithFallback(
@@ -206,6 +263,11 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
         return withTimeout(FALLBACK_TIMEOUT_MS) {
             block(fallbackFactory())
         }
+    }
+
+    private fun isStreamFallbackCandidate(e: Exception): Boolean {
+        val msg = e.message.orEmpty().lowercase()
+        return "stream" in msg || "empty" in msg || "serialization" in msg
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
@@ -240,6 +302,13 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
         return parts.joinToString(", ").take(150)
     }
 
+    private data class ChunkAudioResult(
+        val pcmBytes: ByteArray,
+        val sampleRateHz: Int,
+        val channels: Int,
+        val bitsPerSample: Int
+    )
+
     companion object {
         private const val TAG = "GeminiAiVoiceProvider"
         const val PRIMARY_TTS_MODEL = "gemini-3.8-flash-tts"
@@ -247,6 +316,7 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
         private const val PRIMARY_TIMEOUT_MS = 25_000L
         private const val FALLBACK_TIMEOUT_MS = 35_000L
 
+        private val MIME_RATE_REGEX = Regex("rate=(\\d{4,6})")
         private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
         private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
         private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
@@ -260,6 +330,31 @@ class GeminiAiVoiceProvider : AiVoiceProvider {
             "too many requests",
             "deadline exceeded"
         )
+
+        internal fun parseSampleRateFromMime(mimeType: String): Int? {
+            val raw = MIME_RATE_REGEX.find(mimeType.lowercase())?.groupValues?.getOrNull(1)?.toIntOrNull()
+            return raw?.takeIf { it in 8_000..96_000 }
+        }
+
+        internal fun appendEvenAlignedPcm(
+            out: ByteArrayOutputStream,
+            incoming: ByteArray,
+            pendingCarry: Byte?
+        ): Byte? {
+            if (incoming.isEmpty()) return pendingCarry
+            var offset = 0
+            if (pendingCarry != null) {
+                out.write(pendingCarry.toInt() and 0xFF)
+                out.write(incoming[0].toInt() and 0xFF)
+                offset = 1
+            }
+            val remaining = incoming.size - offset
+            val evenRemaining = remaining and 1.inv()
+            if (evenRemaining > 0) {
+                out.write(incoming, offset, evenRemaining)
+            }
+            return if ((remaining and 1) == 1) incoming[incoming.size - 1] else null
+        }
 
         private fun geminiVoice(
             name: String,

@@ -267,6 +267,58 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) && isValidId(voiceId) && isOwner(userId);
       }
+
+      // 2e. In-App Notifications
+      match /notifications/{notifId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(notifId) &&
+                         isSignedIn() &&
+                         incoming().actorUid == request.auth.uid &&
+                         incoming().targetUid == userId &&
+                         incoming().read == false &&
+                         incoming().type in [
+                           'like', 'comment', 'reply', 'repost', 'follow',
+                           'friend_request', 'friend_accept', 'message',
+                           'call', 'channel_post', 'voice_ready', 'clone_ready'
+                         ] &&
+                         incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 120 &&
+                         incoming().body is string && incoming().body.size() >= 1 && incoming().body.size() <= 300 &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update: if isValidId(userId) &&
+                         isOwner(userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+                         incoming().read is bool;
+
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
+
+      // 2f. FCM Device Tokens
+      match /fcm_tokens/{tokenId} {
+        allow get, list, delete: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) &&
+                                 isValidId(tokenId) &&
+                                 isOwner(userId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().token is string && incoming().token.size() >= 10 && incoming().token.size() <= 512 &&
+                                 incoming().platform in ['android', 'ios'] &&
+                                 incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      }
+
+      // 2g. Creator Subscription Records
+      match /subscriptions/{subId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) &&
+                                 isValidId(subId) &&
+                                 isOwner(userId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().planId in ['free', 'creator_pro_monthly', 'studio_annual'] &&
+                                 incoming().status in ['pending', 'active', 'cancelled'] &&
+                                 incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
     }
 
     // 3. Public Creator Profiles (no PII)
@@ -316,6 +368,265 @@ service cloud.firestore {
       allow delete: if isSignedIn() &&
                        isValidUsername(username) &&
                        existing().userId == request.auth.uid;
+    }
+
+    // 5. Non-PII Creator Discovery Directory
+    match /creator_directory/{userId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(userId) &&
+                               isOwner(userId) &&
+                               incoming().userId == request.auth.uid &&
+                               incoming().fullName is string && incoming().fullName.size() >= 1 && incoming().fullName.size() <= 80 &&
+                               isValidUsername(incoming().username) &&
+                               incoming().verified == false &&
+                               incoming().privateAccount is bool &&
+                               incoming().allowVoiceSharing is bool &&
+                               incoming().ageConfirmed is bool &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 6. Social Posts, Likes & Comments/Replies
+    match /posts/{postId} {
+      allow get, list: if isSignedIn() &&
+                          (existing().visibility != 'private' || existing().authorUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().postType in ['text', 'image', 'audio', 'voice_share', 'repost'] &&
+                       incoming().visibility in ['public', 'followers', 'friends', 'private'] &&
+                       incoming().text is string && incoming().text.size() <= 2000 &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().repostsCount == 0 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() && (
+                       (existing().authorUid == request.auth.uid &&
+                        incoming().authorUid == existing().authorUid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['text', 'visibility', 'updatedAt'])) ||
+                       (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'repostsCount', 'updatedAt']) &&
+                        incoming().likesCount >= 0 && incoming().commentsCount >= 0 && incoming().repostsCount >= 0 &&
+                        math.abs(incoming().likesCount - existing().likesCount) <= 1 &&
+                        math.abs(incoming().commentsCount - existing().commentsCount) <= 1 &&
+                        math.abs(incoming().repostsCount - existing().repostsCount) <= 1)
+                     );
+
+      allow delete: if isSignedIn() && existing().authorUid == request.auth.uid;
+
+      match /likes/{likerUid} {
+        allow get, list: if isSignedIn();
+        allow create: if isOwner(likerUid) && incoming().userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isOwner(likerUid);
+      }
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         isValidId(commentId) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 800 &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+                         (existing().authorUid == request.auth.uid ||
+                          get(/databases/$(database)/documents/posts/$(postId)).data.authorUid == request.auth.uid);
+      }
+    }
+
+    // 7. Follows, Friend Requests & Friends
+    match /follows/{followId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       incoming().followerUid == request.auth.uid &&
+                       incoming().targetUid is string &&
+                       incoming().targetUid != request.auth.uid &&
+                       followId == request.auth.uid + '_' + incoming().targetUid &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().followerUid == request.auth.uid;
+    }
+
+    match /friend_requests/{reqId} {
+      allow get, list: if isSignedIn() &&
+                          (existing().senderUid == request.auth.uid || existing().receiverUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().receiverUid != request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if isSignedIn() &&
+                       (existing().receiverUid == request.auth.uid || existing().senderUid == request.auth.uid) &&
+                       incoming().status in ['pending', 'accepted', 'declined'];
+      allow delete: if isSignedIn() &&
+                       (existing().senderUid == request.auth.uid || existing().receiverUid == request.auth.uid);
+    }
+
+    match /friends/{pairId} {
+      allow get, list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       incoming().memberUids is list &&
+                       incoming().memberUids.size() == 2 &&
+                       (request.auth.uid in incoming().memberUids) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && (request.auth.uid in existing().memberUids);
+    }
+
+    // 8. Safety, User Blocking & Abuse Reporting
+    match /blocks/{blockId} {
+      allow get: if isSignedIn() &&
+                    (resource == null || existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid);
+      allow list: if isSignedIn() && existing().blockerUid == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       incoming().blockerUid == request.auth.uid &&
+                       incoming().blockedUid != request.auth.uid &&
+                       blockId == request.auth.uid + '_' + incoming().blockedUid &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().blockerUid == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isSignedIn() && existing().reporterUid == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().targetType in ['user', 'post', 'comment', 'message', 'channel', 'voice'] &&
+                       incoming().reason is string && incoming().reason.size() >= 3 && incoming().reason.size() <= 120 &&
+                       incoming().status == 'submitted' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    // 9. Presence (respecting user showOnlineStatus setting)
+    match /presence/{userId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isValidId(userId) &&
+                                       isOwner(userId) &&
+                                       incoming().userId == request.auth.uid &&
+                                       incoming().online is bool &&
+                                       incoming().showOnlineStatus is bool &&
+                                       incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time;
+    }
+
+    // 10. Messaging (1:1 Chats & Group Chats with Admin Permissions)
+    match /chats/{chatId} {
+      allow get, list: if isSignedIn() && (request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       incoming().memberUids is list &&
+                       incoming().memberUids.size() >= 1 &&
+                       incoming().memberUids.size() <= 100 &&
+                       (request.auth.uid in incoming().memberUids) &&
+                       (request.auth.uid in incoming().adminUids) &&
+                       incoming().isGroup is bool &&
+                       incoming().onlyAdminsCanMessage is bool &&
+                       incoming().onlyAdminsCanAddMembers is bool &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       (request.auth.uid in existing().memberUids) && (
+                         (request.auth.uid in existing().adminUids) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageType', 'lastMessageAt', 'typingUids', 'updatedAt']) ||
+                         (existing().onlyAdminsCanAddMembers == false &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && (request.auth.uid in existing().adminUids);
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() &&
+                            (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
+                         (!get(/databases/$(database)/documents/chats/$(chatId)).data.onlyAdminsCanMessage ||
+                          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.adminUids) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().messageType in ['text', 'voice', 'image', 'audio'] &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update: if isSignedIn() &&
+                         (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'readByUids', 'updatedAt']) ||
+                           (existing().senderUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['deleted', 'text', 'mediaUrl', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && (
+                         existing().senderUid == request.auth.uid ||
+                         (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.adminUids)
+                       );
+      }
+    }
+
+    // 11. WebRTC Audio & Video Call Signaling
+    match /calls/{callId} {
+      allow get, list: if isSignedIn() && (request.auth.uid in existing().participantUids);
+      allow create: if isSignedIn() &&
+                       isValidId(callId) &&
+                       incoming().callerUid == request.auth.uid &&
+                       incoming().calleeUid != request.auth.uid &&
+                       incoming().participantUids is list &&
+                       incoming().participantUids.size() == 2 &&
+                       (request.auth.uid in incoming().participantUids) &&
+                       incoming().callType in ['audio', 'video'] &&
+                       incoming().status == 'ringing' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update, delete: if isSignedIn() && (request.auth.uid in existing().participantUids);
+
+      match /candidates/{candidateId} {
+        allow get, list, create, delete: if isSignedIn() &&
+                                            (request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participantUids);
+      }
+    }
+
+    // 12. Channels & Communities (Public & Private)
+    match /channels/{channelId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(channelId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       (request.auth.uid in incoming().adminUids) &&
+                       incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 80 &&
+                       incoming().isPrivate is bool &&
+                       incoming().subscriberCount >= 1 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if isSignedIn() && (
+                       (request.auth.uid in existing().adminUids) ||
+                       (incoming().diff(existing()).affectedKeys().hasOnly(['subscriberCount', 'updatedAt']) &&
+                        incoming().subscriberCount >= 0 &&
+                        math.abs(incoming().subscriberCount - existing().subscriberCount) <= 1)
+                     );
+      allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid;
+
+      match /members/{memberUid} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         (request.auth.uid == memberUid ||
+                          request.auth.uid in get(/databases/$(database)/documents/channels/$(channelId)).data.adminUids) &&
+                         incoming().userId == memberUid &&
+                         incoming().joinedAt is timestamp && incoming().joinedAt <= request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+                         (request.auth.uid == memberUid ||
+                          request.auth.uid in get(/databases/$(database)/documents/channels/$(channelId)).data.adminUids);
+      }
+
+      match /posts/{postId} {
+        allow get, list: if isSignedIn() && (
+                            get(/databases/$(database)/documents/channels/$(channelId)).data.isPrivate == false ||
+                            request.auth.uid in get(/databases/$(database)/documents/channels/$(channelId)).data.adminUids ||
+                            exists(/databases/$(database)/documents/channels/$(channelId)/members/$(request.auth.uid))
+                          );
+        allow create, update, delete: if isSignedIn() &&
+                                         (request.auth.uid in get(/databases/$(database)/documents/channels/$(channelId)).data.adminUids);
+      }
     }
   }
 }

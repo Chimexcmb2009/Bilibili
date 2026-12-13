@@ -1,0 +1,350 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		100000010000000000000001 /* ChimexVoiceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000001 /* ChimexVoiceApp.swift */; };
+		100000010000000000000002 /* ChimexGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000002 /* ChimexGlassTheme.swift */; };
+		100000010000000000000003 /* ChimexRuntimeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000003 /* ChimexRuntimeConfig.swift */; };
+		100000010000000000000004 /* ChimexModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000004 /* ChimexModels.swift */; };
+		100000010000000000000005 /* ChimexBackendClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000005 /* ChimexBackendClient.swift */; };
+		100000010000000000000006 /* ChimexAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000006 /* ChimexAuthService.swift */; };
+		100000010000000000000007 /* ChimexStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000007 /* ChimexStorageService.swift */; };
+		100000010000000000000008 /* ChimexAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000008 /* ChimexAudioEngine.swift */; };
+		100000010000000000000009 /* ChimexWebRtcService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000009 /* ChimexWebRtcService.swift */; };
+		10000001000000000000000A /* ChimexPushService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000A /* ChimexPushService.swift */; };
+		10000001000000000000000B /* ChimexAdService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000B /* ChimexAdService.swift */; };
+		10000001000000000000000C /* ChimexPlatformRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000C /* ChimexPlatformRepository.swift */; };
+		10000001000000000000000D /* AuthOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000D /* AuthOnboardingView.swift */; };
+		10000001000000000000000E /* VoiceStudioAndCloningViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000E /* VoiceStudioAndCloningViews.swift */; };
+		10000001000000000000000F /* SocialFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000F /* SocialFeedView.swift */; };
+		100000010000000000000010 /* ConnectAndCallsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000010 /* ConnectAndCallsView.swift */; };
+		100000010000000000000011 /* ProfileAndNotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000011 /* ProfileAndNotificationsView.swift */; };
+		100000020000000000000001 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000001 /* FirebaseAuth */; };
+		100000020000000000000002 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000002 /* FirebaseFirestore */; };
+		100000020000000000000003 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000003 /* FirebaseStorage */; };
+		100000020000000000000004 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000004 /* FirebaseMessaging */; };
+		100000020000000000000005 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000005 /* FirebaseAppCheck */; };
+		100000020000000000000006 /* FirebaseAI in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000006 /* FirebaseAI */; };
+		100000020000000000000007 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000007 /* GoogleSignIn */; };
+		100000020000000000000008 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000008 /* GoogleMobileAds */; };
+		100000020000000000000009 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 400000010000000000000009 /* WebRTC */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		200000000000000000000001 /* ChimexVoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChimexVoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		200000000000000000000003 /* ChimexVoice.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ChimexVoice.entitlements; sourceTree = "<group>"; };
+		200000010000000000000001 /* ChimexVoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ChimexVoiceApp.swift; sourceTree = "<group>"; };
+		200000010000000000000002 /* ChimexGlassTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Theme/ChimexGlassTheme.swift; sourceTree = "<group>"; };
+		200000010000000000000003 /* ChimexRuntimeConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Config/ChimexRuntimeConfig.swift; sourceTree = "<group>"; };
+		200000010000000000000004 /* ChimexModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/Models/ChimexModels.swift; sourceTree = "<group>"; };
+		200000010000000000000005 /* ChimexBackendClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/ChimexBackendClient.swift; sourceTree = "<group>"; };
+		200000010000000000000006 /* ChimexAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/ChimexAuthService.swift; sourceTree = "<group>"; };
+		200000010000000000000007 /* ChimexStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Storage/ChimexStorageService.swift; sourceTree = "<group>"; };
+		200000010000000000000008 /* ChimexAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Voice/ChimexAudioEngine.swift; sourceTree = "<group>"; };
+		200000010000000000000009 /* ChimexWebRtcService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/RTC/ChimexWebRtcService.swift; sourceTree = "<group>"; };
+		20000001000000000000000A /* ChimexPushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Notifications/ChimexPushService.swift; sourceTree = "<group>"; };
+		20000001000000000000000B /* ChimexAdService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Monetization/ChimexAdService.swift; sourceTree = "<group>"; };
+		20000001000000000000000C /* ChimexPlatformRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/Repositories/ChimexPlatformRepository.swift; sourceTree = "<group>"; };
+		20000001000000000000000D /* AuthOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Auth/AuthOnboardingView.swift; sourceTree = "<group>"; };
+		20000001000000000000000E /* VoiceStudioAndCloningViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Voice/VoiceStudioAndCloningViews.swift; sourceTree = "<group>"; };
+		20000001000000000000000F /* SocialFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Social/SocialFeedView.swift; sourceTree = "<group>"; };
+		200000010000000000000010 /* ConnectAndCallsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Connect/ConnectAndCallsView.swift; sourceTree = "<group>"; };
+		200000010000000000000011 /* ProfileAndNotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Profile/ProfileAndNotificationsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		300000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000020000000000000001 /* FirebaseAuth in Frameworks */,
+				100000020000000000000002 /* FirebaseFirestore in Frameworks */,
+				100000020000000000000003 /* FirebaseStorage in Frameworks */,
+				100000020000000000000004 /* FirebaseMessaging in Frameworks */,
+				100000020000000000000005 /* FirebaseAppCheck in Frameworks */,
+				100000020000000000000006 /* FirebaseAI in Frameworks */,
+				100000020000000000000007 /* GoogleSignIn in Frameworks */,
+				100000020000000000000008 /* GoogleMobileAds in Frameworks */,
+				100000020000000000000009 /* WebRTC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		300000000000000000000000 = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000010 /* ChimexVoice */,
+				300000000000000000000011 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		300000000000000000000010 /* ChimexVoice */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000002 /* Info.plist */,
+				200000000000000000000003 /* ChimexVoice.entitlements */,
+				200000010000000000000001 /* ChimexVoiceApp.swift */,
+				200000010000000000000002 /* ChimexGlassTheme.swift */,
+				200000010000000000000003 /* ChimexRuntimeConfig.swift */,
+				200000010000000000000004 /* ChimexModels.swift */,
+				200000010000000000000005 /* ChimexBackendClient.swift */,
+				200000010000000000000006 /* ChimexAuthService.swift */,
+				200000010000000000000007 /* ChimexStorageService.swift */,
+				200000010000000000000008 /* ChimexAudioEngine.swift */,
+				200000010000000000000009 /* ChimexWebRtcService.swift */,
+				20000001000000000000000A /* ChimexPushService.swift */,
+				20000001000000000000000B /* ChimexAdService.swift */,
+				20000001000000000000000C /* ChimexPlatformRepository.swift */,
+				20000001000000000000000D /* AuthOnboardingView.swift */,
+				20000001000000000000000E /* VoiceStudioAndCloningViews.swift */,
+				20000001000000000000000F /* SocialFeedView.swift */,
+				200000010000000000000010 /* ConnectAndCallsView.swift */,
+				200000010000000000000011 /* ProfileAndNotificationsView.swift */,
+			);
+			path = ChimexVoice;
+			sourceTree = "<group>";
+		};
+		300000000000000000000011 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000001 /* ChimexVoice.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		500000000000000000000001 /* ChimexVoice */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 600000000000000000000002 /* Build configuration list for PBXNativeTarget "ChimexVoice" */;
+			buildPhases = (
+				300000000000000000000001 /* Sources */,
+				300000000000000000000002 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChimexVoice;
+			packageProductDependencies = (
+				400000010000000000000001 /* FirebaseAuth */,
+				400000010000000000000002 /* FirebaseFirestore */,
+				400000010000000000000003 /* FirebaseStorage */,
+				400000010000000000000004 /* FirebaseMessaging */,
+				400000010000000000000005 /* FirebaseAppCheck */,
+				400000010000000000000006 /* FirebaseAI */,
+				400000010000000000000007 /* GoogleSignIn */,
+				400000010000000000000008 /* GoogleMobileAds */,
+				400000010000000000000009 /* WebRTC */,
+			);
+			productName = ChimexVoice;
+			productReference = 200000000000000000000001 /* ChimexVoice.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		500000000000000000000000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 600000000000000000000001 /* Build configuration list for PBXProject "ChimexVoice" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 300000000000000000000000;
+			packageReferences = (
+				700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				700000000000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				700000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				700000000000000000000004 /* XCRemoteSwiftPackageReference "WebRTC" */,
+			);
+			productRefGroup = 300000000000000000000011 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				500000000000000000000001 /* ChimexVoice */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		300000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000010000000000000001 /* ChimexVoiceApp.swift in Sources */,
+				100000010000000000000002 /* ChimexGlassTheme.swift in Sources */,
+				100000010000000000000003 /* ChimexRuntimeConfig.swift in Sources */,
+				100000010000000000000004 /* ChimexModels.swift in Sources */,
+				100000010000000000000005 /* ChimexBackendClient.swift in Sources */,
+				100000010000000000000006 /* ChimexAuthService.swift in Sources */,
+				100000010000000000000007 /* ChimexStorageService.swift in Sources */,
+				100000010000000000000008 /* ChimexAudioEngine.swift in Sources */,
+				100000010000000000000009 /* ChimexWebRtcService.swift in Sources */,
+				10000001000000000000000A /* ChimexPushService.swift in Sources */,
+				10000001000000000000000B /* ChimexAdService.swift in Sources */,
+				10000001000000000000000C /* ChimexPlatformRepository.swift in Sources */,
+				10000001000000000000000D /* AuthOnboardingView.swift in Sources */,
+				10000001000000000000000E /* VoiceStudioAndCloningViews.swift in Sources */,
+				10000001000000000000000F /* SocialFeedView.swift in Sources */,
+				100000010000000000000010 /* ConnectAndCallsView.swift in Sources */,
+				100000010000000000000011 /* ProfileAndNotificationsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		600000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		600000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		600000000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChimexVoice/ChimexVoice.entitlements;
+				INFOPLIST_FILE = ChimexVoice/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistudio.chimexvoice.ios;
+				PRODUCT_NAME = "Chimex Voice";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		600000000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChimexVoice/ChimexVoice.entitlements;
+				INFOPLIST_FILE = ChimexVoice/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistudio.chimexvoice.ios;
+				PRODUCT_NAME = "Chimex Voice";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		600000000000000000000001 /* Build configuration list for PBXProject "ChimexVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				600000000000000000000011 /* Debug */,
+				600000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		600000000000000000000002 /* Build configuration list for PBXNativeTarget "ChimexVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				600000000000000000000021 /* Debug */,
+				600000000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = { kind = upToNextMajorVersion; minimumVersion = 11.6.0; };
+		};
+		700000000000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = { kind = upToNextMajorVersion; minimumVersion = 8.0.0; };
+		};
+		700000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = { kind = upToNextMajorVersion; minimumVersion = 11.13.0; };
+		};
+		700000000000000000000004 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = { kind = upToNextMajorVersion; minimumVersion = 128.0.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		400000010000000000000001 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		400000010000000000000002 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		400000010000000000000003 /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+		400000010000000000000004 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		400000010000000000000005 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		400000010000000000000006 /* FirebaseAI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAI;
+		};
+		400000010000000000000007 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		400000010000000000000008 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000003 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		400000010000000000000009 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 700000000000000000000004 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 500000000000000000000000 /* Project object */;
+}

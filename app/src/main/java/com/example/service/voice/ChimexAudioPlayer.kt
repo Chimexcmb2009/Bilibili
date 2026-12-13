@@ -111,6 +111,80 @@ class ChimexAudioPlayer {
         }
     }
 
+    fun playOrToggleUrl(
+        url: String,
+        trackId: String,
+        title: String,
+        subtitle: String
+    ) {
+        val current = _state.value
+        if (current.activeTrackId == trackId && mediaPlayer != null) {
+            togglePlayPause()
+            return
+        }
+        if (url.isBlank()) {
+            _state.update {
+                it.copy(
+                    activeTrackId = trackId,
+                    title = title,
+                    subtitle = subtitle,
+                    playing = false,
+                    errorMessage = "Audio URL is unavailable."
+                )
+            }
+            return
+        }
+        stopInternal()
+        try {
+            val player = MediaPlayer().apply {
+                setDataSource(url)
+                setOnPreparedListener { mp ->
+                    mp.start()
+                    _state.value = AudioPlaybackState(
+                        activeTrackId = trackId,
+                        title = title,
+                        subtitle = subtitle,
+                        playing = true,
+                        positionMs = 0L,
+                        durationMs = mp.duration.toLong().coerceAtLeast(0L),
+                        errorMessage = null
+                    )
+                    startProgressTicker()
+                }
+                setOnCompletionListener {
+                    progressJob?.cancel()
+                    _state.update { state ->
+                        state.copy(playing = false, positionMs = state.durationMs)
+                    }
+                }
+                setOnErrorListener { _, what, extra ->
+                    progressJob?.cancel()
+                    _state.update { state ->
+                        state.copy(playing = false, errorMessage = "Audio stream error ($what/$extra)")
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            mediaPlayer = player
+            _state.value = AudioPlaybackState(
+                activeTrackId = trackId,
+                title = title,
+                subtitle = "Buffering audio...",
+                playing = false
+            )
+        } catch (e: Exception) {
+            stopInternal()
+            _state.value = AudioPlaybackState(
+                activeTrackId = trackId,
+                title = title,
+                subtitle = subtitle,
+                playing = false,
+                errorMessage = e.localizedMessage ?: "Unable to stream audio."
+            )
+        }
+    }
+
     fun togglePlayPause() {
         val player = mediaPlayer ?: return
         try {

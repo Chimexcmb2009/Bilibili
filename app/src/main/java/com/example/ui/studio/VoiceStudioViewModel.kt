@@ -96,7 +96,8 @@ class VoiceStudioViewModel(
     private val libraryRepository: VoiceLibraryRepository,
     private val audioPlayer: ChimexAudioPlayer,
     private val currentUserId: String,
-    initialLanguageCode: String
+    initialLanguageCode: String,
+    private val onVoiceGenerationCompleted: ((clipTitle: String, generationId: String) -> Unit)? = null
 ) : ViewModel() {
 
     private val _editorState = MutableStateFlow(
@@ -414,7 +415,8 @@ class VoiceStudioViewModel(
                 _editorState.update {
                     it.copy(
                         previewingVoiceId = null,
-                        errorMessage = e.localizedMessage ?: "Voice preview failed."
+                        errorMessage = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                            ?: "Voice preview failed (${e.javaClass.simpleName})."
                     )
                 }
             }
@@ -433,9 +435,12 @@ class VoiceStudioViewModel(
             _editorState.update { it.copy(errorMessage = "Selected TTS provider is unavailable.") }
             return
         }
-        if (state.selectedProvider == VoiceProviderId.ANDROID_TTS && state.deviceVoices.isEmpty()) {
+        if (state.selectedProvider == VoiceProviderId.ANDROID_TTS &&
+            state.deviceVoices.isEmpty() &&
+            !state.loadingDeviceVoices
+        ) {
             _editorState.update {
-                it.copy(errorMessage = "No device TTS voices available. Switch to Gemini Cloud TTS.")
+                it.copy(errorMessage = "No device TTS voices available on this ROM. Switch to Gemini Cloud TTS.")
             }
             return
         }
@@ -520,6 +525,8 @@ class VoiceStudioViewModel(
                     title = title,
                     subtitle = "${state.selectedVoice.name} • ${state.selectedLanguageCode}"
                 )
+
+                onVoiceGenerationCompleted?.invoke(title, generationId)
 
                 _editorState.update {
                     it.copy(

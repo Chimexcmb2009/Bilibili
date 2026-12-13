@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -96,6 +97,7 @@ fun PersonalLibraryScreen(
     onToggleFavorite: (AudioGenerationRecord) -> Unit,
     onDownloadMp3: (AudioGenerationRecord) -> Unit,
     onShareAudio: (AudioGenerationRecord) -> Unit,
+    onPublishToSocial: ((AudioGenerationRecord) -> Unit)? = null,
     onRenameGeneration: (generationId: String, newTitle: String) -> Unit,
     onDeleteGeneration: (AudioGenerationRecord) -> Unit,
     onRemoveSavedVoice: (SavedVoiceRecord) -> Unit,
@@ -342,6 +344,7 @@ fun PersonalLibraryScreen(
                                 onToggleFavorite = { onToggleFavorite(record) },
                                 onDownload = { onDownloadMp3(record) },
                                 onShare = { onShareAudio(record) },
+                                onPublishToSocial = onPublishToSocial?.let { cb -> { cb(record) } },
                                 onRequestRename = {
                                     renameDraft = record.title
                                     pendingRename = record
@@ -419,6 +422,7 @@ private fun LibraryClipCard(
     onToggleFavorite: () -> Unit,
     onDownload: () -> Unit,
     onShare: () -> Unit,
+    onPublishToSocial: (() -> Unit)?,
     onRequestRename: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
@@ -565,6 +569,18 @@ private fun LibraryClipCard(
                         contentDescription = "Share MP3",
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+                if (onPublishToSocial != null) {
+                    IconButton(
+                        onClick = onPublishToSocial,
+                        modifier = Modifier.testTag("library_publish_feed_${record.docId}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Campaign,
+                            contentDescription = "Share to Social Feed",
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onRequestRename,

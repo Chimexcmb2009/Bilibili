@@ -5,6 +5,9 @@ import com.example.R
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
 import com.example.core.unwrapFirestoreError
+import com.example.domain.model.CreatorDirectoryEntry
+import com.example.domain.model.ExtendedCreatorPrivacy
+import com.example.domain.model.PresenceRecord
 import com.example.domain.model.PublicCreatorProfile
 import com.example.domain.model.UserPrivacySettings
 import com.example.domain.model.UserPrivateProfile
@@ -18,6 +21,7 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -221,8 +225,23 @@ class UserProfileRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
+            val directoryPayload = mapOf(
+                "userId" to uid,
+                "fullName" to normalizedName,
+                "username" to normalizedUsername,
+                "bio" to normalizedBio.ifEmpty { null },
+                "avatarUrl" to sanitizedAvatar,
+                "verified" to false,
+                "privateAccount" to true,
+                "allowVoiceSharing" to true,
+                "ageConfirmed" to false,
+                "ageConfirmed18Plus" to false,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null }
+
             batch.set(db.collection("users").document(uid), privatePayload)
             batch.set(db.collection("public_profiles").document(uid), publicPayload)
+            batch.set(db.collection("creator_directory").document(uid), directoryPayload)
             batch.set(
                 db.collection("users").document(uid).collection("preferences").document("settings"),
                 settingsPayload
@@ -306,6 +325,14 @@ class UserProfileRepository(
 
             batch.update(db.collection("users").document(uid), privateUpdate)
             batch.update(db.collection("public_profiles").document(uid), publicUpdate)
+            batch.set(
+                db.collection("creator_directory").document(uid),
+                publicUpdate + mapOf(
+                    "userId" to uid,
+                    "verified" to false
+                ),
+                com.google.firebase.firestore.SetOptions.merge()
+            )
             batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -347,12 +374,119 @@ class UserProfileRepository(
             } else {
                 docRef.set(payload).await()
             }
+            runCatching {
+                db.collection("creator_directory").document(uid).update(
+                    mapOf(
+                        "privateAccount" to settings.privateAccount,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
+        }
+    }
+
+    fun observeExtendedPrivacy(userId: String): Flow<ExtendedCreatorPrivacy> {
+        val dirFlow = db.collection("creator_directory").document(userId).snapshots()
+            .map { snap ->
+                snap.toObject(
+                    CreatorDirectoryEntry::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ) to (snap.getBoolean("ageConfirmed18Plus") ?: false)
+            }
+            .catch { emit(null to false) }
+
+        val presenceFlow = db.collection("presence").document(userId).snapshots()
+            .map { snap -> snap.toObject(PresenceRecord::class.java) }
+            .catch { emit(null) }
+
+        return combine(dirFlow, presenceFlow) { (dir, age18), presence ->
+            ExtendedCreatorPrivacy(
+                allowVoiceSharing = dir?.allowVoiceSharing ?: true,
+                showOnlineStatus = presence?.showOnlineStatus ?: true,
+                ageConfirmed13Plus = dir?.ageConfirmed ?: false,
+                ageConfirmed18Plus = age18
+            )
+        }
+    }
+
+    suspend fun ensureCreatorDirectorySynced(
+        profile: UserPrivateProfile,
+        privateAccount: Boolean
+    ) {
+        val uid = auth.currentUser?.uid ?: return
+        if (uid != profile.userId) return
+        runCatching {
+            val ref = db.collection("creator_directory").document(uid)
+            val snap = ref.get().await()
+            if (!snap.exists()) {
+                ref.set(
+                    mapOf(
+                        "userId" to uid,
+                        "fullName" to profile.fullName.take(80),
+                        "username" to profile.username.take(30),
+                        "bio" to profile.bio.take(240),
+                        "avatarUrl" to profile.avatarUrl.take(500),
+                        "verified" to false,
+                        "privateAccount" to privateAccount,
+                        "allowVoiceSharing" to true,
+                        "ageConfirmed" to false,
+                        "ageConfirmed18Plus" to false,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+        }
+    }
+
+    suspend fun updateExtendedPrivacy(
+        profile: UserPrivateProfile,
+        privateAccount: Boolean,
+        extended: ExtendedCreatorPrivacy
+    ): Result<Unit> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Sign in required."))
+        return try {
+            db.collection("creator_directory").document(uid).set(
+                mapOf(
+                    "userId" to uid,
+                    "fullName" to profile.fullName.take(80),
+                    "username" to profile.username.take(30),
+                    "bio" to profile.bio.take(240),
+                    "avatarUrl" to profile.avatarUrl.take(500),
+                    "verified" to false,
+                    "privateAccount" to privateAccount,
+                    "allowVoiceSharing" to extended.allowVoiceSharing,
+                    "ageConfirmed" to extended.ageConfirmed13Plus,
+                    "ageConfirmed18Plus" to extended.ageConfirmed18Plus,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            updatePresence(online = true, showOnlineStatus = extended.showOnlineStatus)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updatePresence(online: Boolean, showOnlineStatus: Boolean) {
+        val uid = auth.currentUser?.uid ?: return
+        runCatching {
+            db.collection("presence").document(uid).set(
+                mapOf(
+                    "userId" to uid,
+                    "online" to (online && showOnlineStatus),
+                    "showOnlineStatus" to showOnlineStatus,
+                    "lastSeenAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
         }
     }
 

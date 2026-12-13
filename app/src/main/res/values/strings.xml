@@ -52,4 +52,11 @@
     <string name="cloning_cta">Create Custom Voice</string>
     <string name="cloning_upload_title">Audio &amp; Video Upload</string>
     <string name="cloning_consent_phrase">My voice is my passport on Chimex Voice — authorized for creator synthesis.</string>
+
+    <!-- Phase 4: Social, Connect Hub, Calls, Channels, Notifications & Monetization -->
+    <string name="connect_hub_title">Connect</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="monetization_title">Creator Plans &amp; Ads</string>
+    <string name="channels_title">Channels &amp; Communities</string>
+    <string name="feed_title">Voice Social Feed</string>
 </resources>

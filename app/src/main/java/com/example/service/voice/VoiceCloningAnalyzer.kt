@@ -1,6 +1,7 @@
 package com.example.service.voice
 
 import android.util.Log
+import com.example.core.FirebaseAiDiagnostics
 import com.example.domain.model.ChimexSupportedLanguages
 import com.example.domain.model.VoiceProfileAnalysis
 import com.google.firebase.Firebase
@@ -116,7 +117,11 @@ class VoiceCloningAnalyzer {
                 model.generateContentStream(prompt).collect { chunk ->
                     chunk.text?.let { sb.append(it) }
                 }
-                sb.toString()
+                if (sb.isBlank()) {
+                    model.generateContent(prompt).text.orEmpty()
+                } else {
+                    sb.toString()
+                }
             }
 
             if (jsonText.isBlank()) {
@@ -160,8 +165,7 @@ class VoiceCloningAnalyzer {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Voice analysis failed", e)
-            Result.failure(e)
+            Result.failure(FirebaseAiDiagnostics.formatAiError(e, "Voice Cloning AI Profiling"))
         }
     }
 

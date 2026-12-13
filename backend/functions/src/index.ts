@@ -1,10 +1,14 @@
 import * as admin from "firebase-admin";
+import { getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import * as crypto from "node:crypto";
 
-admin.initializeApp();
-const db = admin.firestore();
+const app = admin.initializeApp();
+const FIRESTORE_DATABASE_ID =
+  process.env.CHIMEX_FIRESTORE_DATABASE_ID ||
+  "ai-studio-android-chimexvo-d0bd37eb-e641-44ec-b5ac-727641987900";
+const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 
 // Store SMTP / Resend API key and HMAC pepper in Firebase Secret Manager (never in client APK)
 const OTP_PEPPER = defineSecret("CHIMEX_OTP_PEPPER");
@@ -335,6 +339,126 @@ export const api = onRequest(
         res.status(501).json({
           error: "Cloud Run video transcoder is not attached; falling back to device MediaExtractor.",
         });
+        return;
+      }
+
+      if (path === "/notifications/send") {
+        const authHeader = String(req.headers.authorization || "");
+        if (!authHeader.startsWith("Bearer ")) {
+          res.status(401).json({ error: "Missing Firebase ID token." });
+          return;
+        }
+        const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
+        const targetUid = String(body.targetUid || "").trim();
+        const title = String(body.title || "Chimex Voice").slice(0, 120);
+        const messageBody = String(body.body || "").slice(0, 300);
+        const type = String(body.type || "general").slice(0, 40);
+        const referenceId = String(body.referenceId || "").slice(0, 128);
+
+        if (!targetUid || !messageBody) {
+          res.status(400).json({ error: "targetUid and body are required." });
+          return;
+        }
+
+        // Do not push to a user who blocked the sender
+        const blockDoc = await db.collection("blocks").doc(`${targetUid}_${decoded.uid}`).get();
+        if (blockDoc.exists) {
+          res.json({ ok: true, sentCount: 0, suppressed: true });
+          return;
+        }
+
+        const tokensSnap = await db.collection("users").doc(targetUid).collection("fcm_tokens").get();
+        const tokens = tokensSnap.docs
+          .map((d) => String(d.data()?.token || ""))
+          .filter((t) => t.length > 10);
+
+        if (tokens.length === 0) {
+          res.json({ ok: true, sentCount: 0 });
+          return;
+        }
+
+        const multicastRes = await admin.messaging().sendEachForMulticast({
+          tokens,
+          notification: { title, body: messageBody },
+          data: {
+            type,
+            referenceId,
+            actorUid: decoded.uid,
+          },
+          android: {
+            priority: type === "call" ? "high" : "normal",
+          },
+        });
+        res.json({ ok: true, sentCount: multicastRes.successCount });
+        return;
+      }
+
+      if (path === "/rtc/ice-config") {
+        const authHeader = String(req.headers.authorization || "");
+        if (!authHeader.startsWith("Bearer ")) {
+          res.status(401).json({ error: "Missing Firebase ID token." });
+          return;
+        }
+        await admin.auth().verifyIdToken(authHeader.slice(7).trim());
+
+        const iceServers: Array<{ urls: string[]; username?: string; credential?: string }> = [
+          { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+        ];
+        const turnUrl = process.env.CHIMEX_TURN_URL || "";
+        const turnUser = process.env.CHIMEX_TURN_USERNAME || "";
+        const turnCred = process.env.CHIMEX_TURN_CREDENTIAL || "";
+        if (turnUrl) {
+          iceServers.push({
+            urls: [turnUrl],
+            username: turnUser || undefined,
+            credential: turnCred || undefined,
+          });
+        }
+        res.json({ ok: true, iceServers });
+        return;
+      }
+
+      if (path === "/account/delete") {
+        const authHeader = String(req.headers.authorization || "");
+        if (!authHeader.startsWith("Bearer ")) {
+          res.status(401).json({ error: "Missing Firebase ID token." });
+          return;
+        }
+        const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
+        const uid = decoded.uid;
+
+        const subcollections = [
+          "generations",
+          "saved_voices",
+          "custom_voices",
+          "notifications",
+          "fcm_tokens",
+          "preferences",
+          "subscriptions",
+        ];
+        for (const sub of subcollections) {
+          const snap = await db.collection("users").doc(uid).collection(sub).listDocuments();
+          for (const docRef of snap) {
+            await docRef.delete();
+          }
+        }
+
+        const userDoc = await db.collection("users").doc(uid).get();
+        const username = String(userDoc.data()?.username || "").trim().toLowerCase();
+        if (username) {
+          await db.collection("usernames").doc(username).delete().catch(() => {});
+        }
+
+        await Promise.all([
+          db.collection("users").doc(uid).delete().catch(() => {}),
+          db.collection("public_profiles").doc(uid).delete().catch(() => {}),
+          db.collection("creator_directory").doc(uid).delete().catch(() => {}),
+          db.collection("presence").doc(uid).delete().catch(() => {}),
+          db.collection("auth_credentials").doc(uid).delete().catch(() => {}),
+        ]);
+
+        await admin.auth().deleteUser(uid);
+        res.json({ ok: true });
         return;
       }
 

@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account record containing PII and account verification flags, strictly isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Display full name of the user (1-80 characters)."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase handle (3-30 chars, alphanumeric and underscore)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified account email address."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional creator biography (up to 240 chars)."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional avatar URI or storage URL."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Preferred studio language tag such as en-US."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether the account email has been verified via Google or Email OTP."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether the user has completed initial profile setup."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "username",
+        "email",
+        "emailVerified",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User privacy, communication safety, ad eligibility, and theme preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "privateAccount": {
+          "type": "boolean",
+          "description": "Private-by-default profile visibility."
+        },
+        "allowStrangerMessages": {
+          "type": "boolean",
+          "description": "Whether non-friends can initiate private messages."
+        },
+        "friendsOnlyCalls": {
+          "type": "boolean",
+          "description": "Restrict WebRTC audio/video calls to accepted friends."
+        },
+        "personalizedAdsEligible": {
+          "type": "boolean",
+          "description": "Consent/eligibility state for personalized AdMob placements."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["system", "light", "dark"],
+          "description": "Selected visual theme mode."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest setting change."
+        }
+      },
+      "required": [
+        "userId",
+        "privateAccount",
+        "allowStrangerMessages",
+        "friendsOnlyCalls",
+        "personalizedAdsEligible",
+        "themeMode",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible creator identity without PII (excludes email).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Creator display name."
+        },
+        "username": {
+          "type": "string",
+          "description": "Creator handle."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional public bio."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional public avatar URL."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Server-controlled creator verification flag."
+        },
+        "followersCount": {
+          "type": "integer",
+          "description": "Aggregate follower count."
+        },
+        "followingCount": {
+          "type": "integer",
+          "description": "Aggregate following count."
+        },
+        "voicesCount": {
+          "type": "integer",
+          "description": "Aggregate published voice count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "username",
+        "verified",
+        "followersCount",
+        "followingCount",
+        "voicesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique username reservation index mapping lowercase handle to owner UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "AudioGeneration": {
+      "title": "AudioGeneration",
+      "description": "User-authored AI voice studio generation metadata synced to Firestore; audio files reside in app storage and Downloads.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display title derived from the synthesized transcript (1-120 chars)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Synthesized verbatim transcript text (1-10000 chars)."
+        },
+        "providerId": {
+          "type": "string",
+          "enum": ["gemini_ai_logic", "android_tts", "custom_clone"],
+          "description": "Voice synthesis provider identifier."
+        },
+        "voiceId": {
+          "type": "string",
+          "description": "Selected real voice identifier."
+        },
+        "voiceName": {
+          "type": "string",
+          "description": "Human-readable name of the selected voice."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "BCP-47 language/accent code such as en-US."
+        },
+        "styleDirection": {
+          "type": "string",
+          "description": "Optional vocal style direction passed to SpeechMetadata."
+        },
+        "speed": {
+          "type": "number",
+          "description": "Speaking rate multiplier (0.5 to 2.0)."
+        },
+        "pitch": {
+          "type": "number",
+          "description": "Pitch multiplier (0.5 to 2.0)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Audio clip duration in milliseconds."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["mp3", "wav"],
+          "description": "Primary exported audio container format."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized local audio file name inside app library storage."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Size of the exported local file in bytes."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the creator starred this generation in their library."
+        },
+        "downloaded": {
+          "type": "boolean",
+          "description": "Whether the creator exported this MP3 to shared Downloads."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "text",
+        "providerId",
+        "voiceId",
+        "voiceName",
+        "languageCode",
+        "speed",
+        "pitch",
+        "durationMs",
+        "format",
+        "fileName",
+        "fileSizeBytes",
+        "favorite",
+        "downloaded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedVoice": {
+      "title": "SavedVoice",
+      "description": "Bookmarked AI or device voice profile saved to the user's My Voices collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "voiceId": {
+          "type": "string",
+          "description": "Unique voice identifier."
+        },
+        "providerId": {
+          "type": "string",
+          "enum": ["gemini_ai_logic", "android_tts", "custom_clone"],
+          "description": "Provider identifier."
+        },
+        "name": {
+          "type": "string",
+          "description": "Voice display name."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Default BCP-47 language tag."
+        },
+        "accent": {
+          "type": "string",
+          "description": "Language/accent region label."
+        },
+        "toneLabel": {
+          "type": "string",
+          "description": "Characteristic vocal tone or gender label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "voiceId",
+        "providerId",
+        "name",
+        "languageCode",
+        "accent",
+        "toneLabel",
+        "createdAt"
+      ]
+    },
+    "CustomVoice": {
+      "title": "CustomVoice",
+      "description": "Authorized user-cloned custom voice profile backed by validated audio/video sample and Gemini neural voice signature.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Custom voice display name (1-80 chars)."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["microphone", "audio_upload", "video_extraction"],
+          "description": "Capture method used for the voice sample."
+        },
+        "baseVoiceId": {
+          "type": "string",
+          "description": "Matched underlying neural voice timbre ID."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Primary BCP-47 language/accent code."
+        },
+        "accent": {
+          "type": "string",
+          "description": "Detected or selected speaker accent label."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Female", "Male", "Neutral"],
+          "description": "Detected vocal register classification."
+        },
+        "vocalTimbre": {
+          "type": "string",
+          "description": "AI-analyzed timbre & cadence signature."
+        },
+        "stylePrompt": {
+          "type": "string",
+          "description": "Vocal style conditioning applied when synthesizing with this voice."
+        },
+        "sampleFileName": {
+          "type": "string",
+          "description": "Local MP3 filename for the validated reference sample."
+        },
+        "sampleDurationMs": {
+          "type": "integer",
+          "description": "Validated audio sample duration in milliseconds."
+        },
+        "qualityScore": {
+          "type": "integer",
+          "description": "Computed audio quality score from 0 to 100."
+        },
+        "qualityLabel": {
+          "type": "string",
+          "description": "Human-readable audio quality classification."
+        },
+        "snrDb": {
+          "type": "number",
+          "description": "Estimated signal-to-noise ratio in dB."
+        },
+        "consentAttested": {
+          "type": "boolean",
+          "description": "Explicit rights & consent attestation confirmed by the creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "sourceType",
+        "baseVoiceId",
+        "languageCode",
+        "accent",
+        "gender",
+        "vocalTimbre",
+        "stylePrompt",
+        "sampleFileName",
+        "sampleDurationMs",
+        "qualityScore",
+        "qualityLabel",
+        "snrDb",
+        "consentAttested",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user account documents strictly scoped to owner."
+    },
+    "/users/{userId}/preferences/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private user preferences and privacy/security controls."
+    },
+    "/users/{userId}/generations/{generationId}": {
+      "schema": { "$ref": "#/entities/AudioGeneration" },
+      "description": "User's private AI Voice Studio generation history and library items."
+    },
+    "/users/{userId}/saved_voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/SavedVoice" },
+      "description": "User's bookmarked/saved voice profiles."
+    },
+    "/users/{userId}/custom_voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/CustomVoice" },
+      "description": "User's authorized cloned voice profiles."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII public creator profiles."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique username reservation documents."
+    }
+  }
+}

@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(username) {
+      return username is string && username.size() >= 3 && username.size() <= 30 && username.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidUserPrivate(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             isValidUsername(data.username) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 16)) &&
+             data.emailVerified is bool &&
+             data.onboardingCompleted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.privateAccount is bool &&
+             data.allowStrangerMessages is bool &&
+             data.friendsOnlyCalls is bool &&
+             data.personalizedAdsEligible is bool &&
+             data.themeMode is string && data.themeMode in ['system', 'light', 'dark'] &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             isValidUsername(data.username) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             data.verified is bool &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.voicesCount is int && data.voicesCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUsernameRecord(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAudioGeneration(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 10000 &&
+             data.providerId is string && data.providerId in ['gemini_ai_logic', 'android_tts', 'custom_clone'] &&
+             data.voiceId is string && data.voiceId.size() >= 1 && data.voiceId.size() <= 128 &&
+             data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 80 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 16 &&
+             (!('styleDirection' in data) || (data.styleDirection is string && data.styleDirection.size() <= 160)) &&
+             data.speed is number && data.speed >= 0.5 && data.speed <= 2.0 &&
+             data.pitch is number && data.pitch >= 0.5 && data.pitch <= 2.0 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 3600000 &&
+             data.format is string && data.format in ['mp3', 'wav'] &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 128 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 &&
+             data.favorite is bool &&
+             data.downloaded is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedVoice(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.voiceId is string && data.voiceId.size() >= 1 && data.voiceId.size() <= 128 &&
+             data.providerId is string && data.providerId in ['gemini_ai_logic', 'android_tts', 'custom_clone'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 16 &&
+             data.accent is string && data.accent.size() >= 1 && data.accent.size() <= 64 &&
+             data.toneLabel is string && data.toneLabel.size() >= 1 && data.toneLabel.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCustomVoice(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.sourceType is string && data.sourceType in ['microphone', 'audio_upload', 'video_extraction'] &&
+             data.baseVoiceId is string && data.baseVoiceId.size() >= 1 && data.baseVoiceId.size() <= 80 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 16 &&
+             data.accent is string && data.accent.size() >= 1 && data.accent.size() <= 64 &&
+             data.gender is string && data.gender in ['Female', 'Male', 'Neutral'] &&
+             data.vocalTimbre is string && data.vocalTimbre.size() >= 1 && data.vocalTimbre.size() <= 120 &&
+             data.stylePrompt is string && data.stylePrompt.size() >= 1 && data.stylePrompt.size() <= 160 &&
+             data.sampleFileName is string && data.sampleFileName.size() >= 1 && data.sampleFileName.size() <= 128 &&
+             data.sampleDurationMs is int && data.sampleDurationMs >= 1000 && data.sampleDurationMs <= 300000 &&
+             data.qualityScore is int && data.qualityScore >= 0 && data.qualityScore <= 100 &&
+             data.qualityLabel is string && data.qualityLabel.size() >= 1 && data.qualityLabel.size() <= 40 &&
+             data.snrDb is number && data.snrDb >= 0.0 && data.snrDb <= 120.0 &&
+             data.consentAttested is bool && data.consentAttested == true &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Private User Profile (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'username', 'email', 'emailVerified', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'username', 'email', 'bio', 'avatarUrl', 'preferredLanguage', 'emailVerified', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                       isValidUserPrivate(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserPrivate(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().email == existing().email &&
+                       incoming().emailVerified == existing().emailVerified &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'bio', 'avatarUrl', 'preferredLanguage', 'onboardingCompleted', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. Private User Preferences / Privacy & Security Settings
+      match /preferences/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(settingId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'privateAccount', 'allowStrangerMessages', 'friendsOnlyCalls', 'personalizedAdsEligible', 'themeMode', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'privateAccount', 'allowStrangerMessages', 'friendsOnlyCalls', 'personalizedAdsEligible', 'themeMode', 'updatedAt']) &&
+                         isValidUserSettings(incoming());
+
+        allow update: if isValidId(userId) &&
+                         isValidId(settingId) &&
+                         isOwner(userId) &&
+                         isValidUserSettings(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['privateAccount', 'allowStrangerMessages', 'friendsOnlyCalls', 'personalizedAdsEligible', 'themeMode', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+
+      // 2b. Private AI Voice Studio Generation History & Library
+      match /generations/{generationId} {
+        allow get: if isValidId(userId) && isValidId(generationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(generationId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'text', 'providerId', 'voiceId', 'voiceName',
+                           'languageCode', 'speed', 'pitch', 'durationMs', 'format',
+                           'fileName', 'fileSizeBytes', 'favorite', 'downloaded', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'text', 'providerId', 'voiceId', 'voiceName',
+                           'languageCode', 'styleDirection', 'speed', 'pitch', 'durationMs', 'format',
+                           'fileName', 'fileSizeBytes', 'favorite', 'downloaded', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAudioGeneration(incoming());
+
+        allow update: if isValidId(userId) &&
+                         isValidId(generationId) &&
+                         isOwner(userId) &&
+                         isValidAudioGeneration(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'favorite', 'downloaded', 'fileName', 'fileSizeBytes', 'format', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(generationId) && isOwner(userId);
+      }
+
+      // 2c. Saved / Bookmarked Voices
+      match /saved_voices/{voiceId} {
+        allow get: if isValidId(userId) && isValidId(voiceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(voiceId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'voiceId', 'providerId', 'name',
+                           'languageCode', 'accent', 'toneLabel', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'voiceId', 'providerId', 'name',
+                           'languageCode', 'accent', 'toneLabel', 'createdAt'
+                         ]) &&
+                         isValidSavedVoice(incoming());
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(voiceId) && isOwner(userId);
+      }
+
+      // 2d. Authorized Custom Cloned Voice Profiles
+      match /custom_voices/{voiceId} {
+        allow get: if isValidId(userId) && isValidId(voiceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(voiceId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'sourceType', 'baseVoiceId', 'languageCode',
+                           'accent', 'gender', 'vocalTimbre', 'stylePrompt', 'sampleFileName',
+                           'sampleDurationMs', 'qualityScore', 'qualityLabel', 'snrDb',
+                           'consentAttested', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'sourceType', 'baseVoiceId', 'languageCode',
+                           'accent', 'gender', 'vocalTimbre', 'stylePrompt', 'sampleFileName',
+                           'sampleDurationMs', 'qualityScore', 'qualityLabel', 'snrDb',
+                           'consentAttested', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCustomVoice(incoming());
+
+        allow update: if isValidId(userId) &&
+                         isValidId(voiceId) &&
+                         isOwner(userId) &&
+                         isValidCustomVoice(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().sourceType == existing().sourceType &&
+                         incoming().consentAttested == existing().consentAttested &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'languageCode', 'accent', 'stylePrompt', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(voiceId) && isOwner(userId);
+      }
+    }
+
+    // 3. Public Creator Profiles (no PII)
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verified == false &&
+                       incoming().followersCount == 0 &&
+                       incoming().followingCount == 0 &&
+                       incoming().voicesCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'username', 'verified', 'followersCount', 'followingCount', 'voicesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'username', 'bio', 'avatarUrl', 'verified', 'followersCount', 'followingCount', 'voicesCount', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().verified == existing().verified &&
+                       incoming().followersCount == existing().followersCount &&
+                       incoming().followingCount == existing().followingCount &&
+                       incoming().voicesCount == existing().voicesCount &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'bio', 'avatarUrl', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 4. Unique Username Reservation Index
+    match /usernames/{username} {
+      allow get: if isSignedIn() && isValidUsername(username);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                       isValidUsernameRecord(incoming());
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       existing().userId == request.auth.uid;
+    }
+  }
+}

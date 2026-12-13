@@ -1,0 +1,6 @@
+{
+  "name": "Chimex Voice",
+  "description": "AI voice-generation studio and social voice communication platform by ChimexCMB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

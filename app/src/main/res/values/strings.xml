@@ -1,0 +1,55 @@
+<resources>
+    <string name="app_name">Chimex Voice</string>
+    <string name="brand_creator">ChimexCMB</string>
+    <string name="brand_copyright">© 2026 ChimexCMB. All rights reserved.</string>
+    <string name="brand_tagline">AI Voice Studio &amp; Social Voice Network</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_home">Home</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_voices">Voices</string>
+    <string name="nav_messages">Messages</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Auth & Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_start">Enter Chimex Voice</string>
+    <string name="auth_google_continue">Continue with Google</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_create_account">Create Account</string>
+    <string name="auth_forgot_password">Forgot Password?</string>
+    <string name="auth_verify_email_title">Verify Your Email</string>
+    <string name="auth_verify_code_cta">Verify &amp; Create Account</string>
+    <string name="auth_resend_code">Resend 6-digit code</string>
+    <string name="auth_recover_title">Password Recovery</string>
+    <string name="auth_send_recovery">Send Recovery Code</string>
+    <string name="auth_reset_password">Reset Password</string>
+    <string name="auth_sign_out">Sign Out</string>
+
+    <!-- Profile & Settings -->
+    <string name="profile_complete_title">Complete Creator Profile</string>
+    <string name="profile_save">Save Profile</string>
+    <string name="profile_edit">Edit Profile</string>
+    <string name="settings_title">Settings</string>
+    <string name="privacy_title">Privacy &amp; Security</string>
+    <string name="about_title">About Chimex Voice</string>
+
+    <!-- Phase 2: AI Voice Studio & Personal Library -->
+    <string name="studio_title">AI Voice Studio</string>
+    <string name="studio_generate_cta">Generate Speech</string>
+    <string name="studio_preview_cta">Preview Voice</string>
+    <string name="studio_open_library">Library</string>
+    <string name="studio_download_mp3">Download MP3</string>
+    <string name="studio_share_audio">Share Audio</string>
+    <string name="voices_title">Voices &amp; Discovery</string>
+    <string name="library_title">Personal Library</string>
+    <string name="library_empty_title">Your Library Is Empty</string>
+    <string name="library_empty_subtitle">Generate speech in the AI Voice Studio to save MP3 recordings, favorite tracks, and bookmarked voices here.</string>
+
+    <!-- Phase 3: Authorized Voice Cloning & Media Upload -->
+    <string name="cloning_title">Voice Cloning Studio</string>
+    <string name="cloning_cta">Create Custom Voice</string>
+    <string name="cloning_upload_title">Audio &amp; Video Upload</string>
+    <string name="cloning_consent_phrase">My voice is my passport on Chimex Voice — authorized for creator synthesis.</string>
+</resources>
